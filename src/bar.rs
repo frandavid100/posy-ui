@@ -119,6 +119,9 @@ pub struct Toolbar {
     inside: RefCell<Vec<(gtk::Widget, gtk::Box)>>,
     width: Cell<i32>,
     subject: Cell<Option<&'static str>>,
+    /// Se está pasando de ⋮ al menú de una herramienta.
+    lending: Cell<bool>,
+    closed: RefCell<Vec<Rc<dyn Fn()>>>,
 }
 
 impl Toolbar {
@@ -185,6 +188,8 @@ impl Toolbar {
             inside: RefCell::default(),
             width: Cell::new(0),
             subject: Cell::new(None),
+            lending: Cell::new(false),
+            closed: RefCell::default(),
         });
         let weak = Rc::downgrade(&bar);
         ruler.connect_resize(move |_, width, _| {
@@ -216,8 +221,11 @@ impl Toolbar {
         ));
         let weak = Rc::downgrade(&bar);
         bar.menu.connect_closed(move |_| {
-            if let Some(bar) = weak.upgrade() {
-                bar.take_back();
+            let Some(bar) = weak.upgrade() else { return };
+            bar.take_back();
+            if !bar.lending.get() {
+                let closed = bar.closed.borrow().clone();
+                closed.iter().for_each(|run| run());
             }
         });
         bar
@@ -244,6 +252,12 @@ impl Toolbar {
         if self.end_wanted.replace(wanted) != wanted {
             self.layout();
         }
+    }
+
+    /// Avisa cuando se cierra «Más opciones», por ejemplo para devolver el foco al documento. No
+    /// avisa si se cierra para abrir el menú de una herramienta: ese tiene su propio aviso.
+    pub fn connect_more_closed(&self, run: impl Fn() + 'static) {
+        self.closed.borrow_mut().push(Rc::new(run));
     }
 
     fn tools(&self) -> impl Iterator<Item = &Tool> {
@@ -380,6 +394,10 @@ impl Toolbar {
             tool.widget.set_visible(true);
             line.append(&tool.widget);
             line.add_css_class("posy-row");
+            // El icono y el nombre van en gris con el control.
+            for part in siblings(line.first_child()).filter(|part| *part != tool.widget) {
+                tool.widget.bind_property("sensitive", &part, "sensitive").sync_create().build();
+            }
             line.add_controller(leave_with_arrows());
             self.inside.borrow_mut().push((tool.widget.clone(), home));
             return line.upcast();
@@ -390,7 +408,9 @@ impl Toolbar {
         let (weak, widget) = (Rc::downgrade(self), tool.widget.clone());
         row.connect_clicked(move |_| {
             let Some(bar) = weak.upgrade() else { return };
+            bar.lending.set(widget.is::<gtk::MenuButton>());
             bar.menu.popdown();
+            bar.lending.set(false);
             if let Some(owner) = widget.downcast_ref::<gtk::MenuButton>() {
                 bar.lend(owner);
             } else if let Some(button) = widget.downcast_ref::<gtk::Button>() {

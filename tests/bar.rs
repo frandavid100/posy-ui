@@ -50,11 +50,20 @@ fn toolbar() {
     let more = more.and_downcast::<gtk::MenuButton>().unwrap();
     let list = more.popover().unwrap();
 
+    let closed = Rc::new(Cell::new(0));
+    let count = closed.clone();
+    bar.connect_more_closed(move || count.set(count.get() + 1));
+
     // Lo que no cabe espera en ⋮, y lo de un elemento sin seleccionar no está en ningún sitio.
     assert!(wide.is_mapped() && !size.is_mapped() && !table_button.is_mapped());
+    size.set_sensitive(false);
     more.popup();
     settle();
     assert!(size.is_mapped(), "un control se usa dentro de ⋮");
+    let name = size.prev_sibling().unwrap();
+    assert!(!name.is_sensitive(), "el nombre va en gris con su control");
+    size.set_sensitive(true);
+    assert!(name.is_sensitive());
     assert!(!size.has_focus() && size.focus_child().is_none(), "el foco empieza en una fila, no en un control");
     assert!(button(&list, "Tabla").unwrap().has_focus());
     assert!(button(&list, "Estilo").is_none());
@@ -76,6 +85,8 @@ fn toolbar() {
         assert_eq!(table_button.popover().as_ref(), Some(&table.popover));
         assert_eq!(more.popover().as_ref(), Some(&list));
     }
+
+    assert_eq!(closed.get(), 1, "pasar al menú de una herramienta no cuenta como cerrar");
 
     // Al seleccionar una tabla, sus herramientas pasan delante de las demás.
     bar.follow(Some("table"));

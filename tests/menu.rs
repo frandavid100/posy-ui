@@ -32,6 +32,10 @@ fn element_menu() {
     menu.submenu("Filas").command("Borrar fila", "test.edit");
     let switch = menu.submenu("Opciones").switch("Encabezado", "test.header");
     menu.submenu("Vacío");
+    let filled = menu.submenu("Al abrir");
+    menu.popover.connect_show(move |_| {
+        filled.callback("Diseño", || {});
+    });
     menu.insert().command("Insertar tabla", "test.insert");
     let open = menu.button("view-grid-symbolic");
     window.set_child(Some(&open));
@@ -42,6 +46,7 @@ fn element_menu() {
 
     assert!(!button(&menu, "Filas").is_sensitive(), "sin nada utilizable, en gris");
     assert!(!button(&menu, "Vacío").is_sensitive());
+    assert!(button(&menu, "Al abrir").is_sensitive(), "un submenú se puede llenar al abrir");
     assert!(button(&menu, "Opciones").is_sensitive());
     edit.set_enabled(true);
     settle();
