@@ -14,6 +14,7 @@ fn icons() {
         icons::TABLE,
         icons::MERGE,
         icons::IMAGE_POSITION,
+        icons::CHART,
         icons::SHAPE,
         icons::LINK,
         icons::ALIGN_TOP,

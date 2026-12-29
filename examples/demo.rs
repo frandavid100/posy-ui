@@ -365,7 +365,7 @@ fn stem_bar() -> std::rc::Rc<Toolbar> {
                     Tool::menu("table", icons::TABLE, &stem_table()).of("table"),
                     plain("table-style", "stem-table-style-symbolic", "Estilo de tabla").only_of("table"),
                     Tool::toggle("table-total", "stem-table-total-symbolic", "Fila de totales", "win.table-total").only_of("table"),
-                    Tool::menu("chart", "stem-chart-symbolic", &chart_menu()).of("chart"),
+                    Tool::menu("chart", icons::CHART, &chart_menu()).of("chart"),
                     plain("chart-type", "stem-chart-type-symbolic", "Tipo de gráfico").only_of("chart"),
                     Tool::button("chart-swap", "stem-swap-symbolic", "Intercambiar filas y columnas", "win.chart-swap").only_of("chart"),
                     Tool::menu("image", icons::IMAGE, &image_menu()).of("image"),
