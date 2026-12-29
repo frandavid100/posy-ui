@@ -1,6 +1,9 @@
 //! La barra y los menús de Stem y Petal, sin sus documentos.
 //! `cargo run --example demo` enseña los de Stem; con `APP=petal`, los de Petal.
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{OnceCell, RefCell},
+    rc::Rc,
+};
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -168,14 +171,26 @@ fn plain(id: &'static str, icon: &'static str, label: &str) -> Tool {
 
 /// Los colores del tema de Office, o los de `TEMA`, separados por comas.
 fn palette(none: &str) -> gtk::Box {
-    let palette = Palette::new(none, |color| match color {
-        Color::Fixed(color) => println!("{color}"),
-        color => println!("{color:?}"),
+    let own = Rc::new(OnceCell::<Palette>::new());
+    // La paleta vive lo mismo que la app de prueba.
+    std::mem::forget(own.clone());
+    let palette = own.clone();
+    let palette = palette.get_or_init(|| {
+        let own = Rc::downgrade(&own);
+        Palette::new(none, move |color| {
+            match color {
+                Color::Fixed(color) => println!("{color}"),
+                color => println!("{color:?}"),
+            }
+            if let Some(palette) = own.upgrade().as_ref().and_then(|own| own.get()) {
+                palette.set_current(Some(color));
+            }
+        })
     });
     let theme = std::env::var("TEMA").unwrap_or("#FFFFFF,#000000,#E7E6E6,#44546A,#4472C4,#ED7D31,#A5A5A5,#FFC000,#5B9BD5,#70AD47".into());
     let theme: Vec<_> = theme.split(',').map(|color| gtk::gdk::RGBA::parse(color).unwrap()).collect();
     palette.set_theme(&theme.try_into().unwrap());
-    palette.root
+    palette.root.clone()
 }
 
 fn colors(id: &'static str, name: &str) -> Tool {

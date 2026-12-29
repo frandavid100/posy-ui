@@ -32,11 +32,20 @@ pub struct Palette {
     pub root: gtk::Box,
     areas: Vec<gtk::DrawingArea>,
     theme: Rc<RefCell<Theme>>,
+    current: Rc<Current>,
+}
+
+/// El color de lo que está seleccionado en el documento.
+#[derive(Default)]
+struct Current {
+    color: Cell<Option<Color>>,
+    /// Se ha pulsado algo desde que se marcó el color. GTK también avisa cuando lo marca la app.
+    armed: Cell<bool>,
 }
 
 impl Palette {
-    /// `none` es el nombre de la opción sin color. Al elegir, el menú que la contiene se cierra.
-    pub fn new(none: &str, pick: impl Fn(Color) + 'static) -> Self {
+    /// `none` es el nombre de la opción sin color, o `None` si no la hay. Al elegir, el menú que la contiene se cierra.
+    pub fn new<'a>(none: impl Into<Option<&'a str>>, pick: impl Fn(Color) + 'static) -> Self {
         style::install();
         let pick: Rc<dyn Fn(Color)> = Rc::new(pick);
         let choose = |button: &gtk::Button, color: Color| {
@@ -56,15 +65,18 @@ impl Palette {
             row.append(&button);
             areas.push(area);
         }
-        let clear = gtk::Button::builder().label(none).css_classes(["flat", "posy-row"]).build();
-        choose(&clear, Color::None);
         let caption = gtk::Label::builder().label(text("Theme Colors")).xalign(0.0).css_classes(["posy-title"]).build();
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-palette"]).build();
-        root.append(&standard(pick));
+        let current = Rc::new(Current::default());
+        root.append(&standard(pick.clone(), current.clone()));
         root.append(&caption);
         root.append(&row);
-        root.append(&clear);
-        Self { root, areas, theme }
+        if let Some(none) = none.into() {
+            let clear = gtk::Button::builder().label(none).css_classes(["flat", "posy-row"]).build();
+            choose(&clear, Color::None);
+            root.append(&clear);
+        }
+        Self { root, areas, theme, current }
     }
 
     /// Los colores del documento abierto. Se puede llamar cada vez: si no cambian, no hace nada.
@@ -73,23 +85,30 @@ impl Palette {
             self.areas.iter().for_each(|area| area.queue_draw());
         }
     }
+
+    /// El color de la selección, para marcarlo si está en el selector estándar. Con `None`, o si no
+    /// se llama, no se marca ninguno.
+    pub fn set_current(&self, color: Option<Color>) {
+        self.current.color.set(color);
+        if let Some(chooser) = self.root.first_child() {
+            mark(&chooser, &self.current);
+        }
+    }
 }
 
 /// El selector de GTK dentro del menú. GTK lo da por antiguo, pero no ofrece otro que se pueda
 /// incluir; Leaf usa el mismo.
 #[allow(deprecated)]
-fn standard(pick: Rc<dyn Fn(Color)>) -> gtk::ColorChooserWidget {
+fn standard(pick: Rc<dyn Fn(Color)>, current: Rc<Current>) -> gtk::ColorChooserWidget {
     let chooser = gtk::ColorChooserWidget::builder().use_alpha(false).build();
-    // Al crearse también avisa de su color: solo cuenta lo que se elige con ratón o teclado.
-    let armed = Rc::new(Cell::new(false));
     let again = {
         let pick = pick.clone();
-        // Volver a elegir el color ya marcado no cambia nada para GTK, pero sí para el documento.
+        // Volver a elegir el último color no cambia nada para GTK, pero sí para el documento.
         move |chooser: &gtk::ColorChooserWidget, swatch: Option<gtk::Widget>| {
             // Bajo el puntero puede estar algo de dentro de la muestra.
             let swatch = std::iter::successors(swatch, |widget| widget.parent()).find(is_swatch);
-            if swatch.is_some_and(|swatch| swatch.state_flags().contains(gtk::StateFlags::SELECTED)) {
-                let color = chooser.rgba();
+            let color = chooser.rgba();
+            if swatch.is_some_and(|swatch| has_color(&swatch, &color)) {
                 close(chooser);
                 pick(Color::Fixed(color));
             }
@@ -101,11 +120,11 @@ fn standard(pick: Rc<dyn Fn(Color)>) -> gtk::ColorChooserWidget {
         #[weak]
         chooser,
         #[strong]
-        armed,
+        current,
         #[strong]
         again,
         move |_, _, x, y| {
-            armed.set(true);
+            current.armed.set(true);
             again(&chooser, chooser.pick(x, y, gtk::PickFlags::DEFAULT));
         }
     ));
@@ -116,11 +135,11 @@ fn standard(pick: Rc<dyn Fn(Color)>) -> gtk::ColorChooserWidget {
         #[weak]
         chooser,
         #[strong]
-        armed,
+        current,
         #[upgrade_or]
         glib::Propagation::Proceed,
         move |_, key, _, _| {
-            armed.set(true);
+            current.armed.set(true);
             if matches!(key, gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::space) {
                 again(&chooser, chooser.root().and_then(|root| root.focus()));
             }
@@ -128,9 +147,9 @@ fn standard(pick: Rc<dyn Fn(Color)>) -> gtk::ColorChooserWidget {
         }
     ));
     chooser.add_controller(keys);
-    let chosen = pick.clone();
+    let (chosen, state) = (pick.clone(), current.clone());
     chooser.connect_rgba_notify(move |chooser| {
-        if armed.get() && chooser.is_mapped() && !chooser.shows_editor() {
+        if state.armed.get() && chooser.is_mapped() && !chooser.shows_editor() {
             let color = chooser.rgba();
             close(chooser);
             chosen(Color::Fixed(color));
@@ -153,8 +172,12 @@ fn standard(pick: Rc<dyn Fn(Color)>) -> gtk::ColorChooserWidget {
             }
         });
     });
-    // Las muestras a medida pueden aparecer después de crearlo.
-    chooser.connect_map(|chooser| shrink(chooser.upcast_ref()));
+    // Las muestras a medida pueden aparecer después de crearlo. GTK marca además el último color
+    // elegido en cualquier selector, que no tiene por qué ser el de la selección.
+    chooser.connect_map(move |chooser| {
+        shrink(chooser.upcast_ref());
+        mark(chooser.upcast_ref(), &current);
+    });
     shrink(chooser.upcast_ref());
     chooser
 }
@@ -163,14 +186,32 @@ fn is_swatch(widget: &gtk::Widget) -> bool {
     widget.type_().name() == "GtkColorSwatch"
 }
 
-fn shrink(widget: &gtk::Widget) {
+fn has_color(swatch: &gtk::Widget, color: &gdk::RGBA) -> bool {
+    let bytes = |c: &gdk::RGBA| [c.red(), c.green(), c.blue()].map(|part| (part * 255.0).round() as u8);
+    swatch.property::<Option<gdk::RGBA>>("rgba").is_some_and(|own| bytes(&own) == bytes(color))
+}
+
+fn swatches(widget: &gtk::Widget) -> Vec<gtk::Widget> {
     if is_swatch(widget) {
-        widget.set_size_request(SWATCH.0, SWATCH.1);
+        return vec![widget.clone()];
     }
-    let mut child = widget.first_child();
-    while let Some(widget) = child {
-        shrink(&widget);
-        child = widget.next_sibling();
+    std::iter::successors(widget.first_child(), |child| child.next_sibling()).flat_map(|child| swatches(&child)).collect()
+}
+
+fn shrink(chooser: &gtk::Widget) {
+    swatches(chooser).iter().for_each(|swatch| swatch.set_size_request(SWATCH.0, SWATCH.1));
+}
+
+/// Marca solo el color actual. No se usa `set_rgba`, que añadiría a las muestras a medida del
+/// usuario cada color del documento.
+fn mark(chooser: &gtk::Widget, current: &Current) {
+    current.armed.set(false);
+    let swatches = swatches(chooser);
+    swatches.iter().for_each(|swatch| swatch.unset_state_flags(gtk::StateFlags::SELECTED));
+    if let Some(Color::Fixed(color)) = current.color.get()
+        && let Some(swatch) = swatches.iter().find(|swatch| has_color(swatch, &color))
+    {
+        swatch.set_state_flags(gtk::StateFlags::SELECTED, false);
     }
 }
 
