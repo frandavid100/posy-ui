@@ -8,9 +8,9 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 use posy_ui::{
-    Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom,
+    About, Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom,
     dialogs::{self, Unsaved},
-    icons,
+    icons, shortcuts,
 };
 
 fn main() -> glib::ExitCode {
@@ -83,6 +83,8 @@ fn build(app: &adw::Application) {
 async fn dialog(window: &adw::ApplicationWindow, which: &str) {
     let file = |name: &str, place: Option<&str>| Unsaved { name: name.into(), place: place.map(Into::into) };
     match which {
+        "atajos" => help(window),
+        "acerca" => about(window),
         "cerrar" => println!("{:?}", dialogs::ask_save(window, "gastos.xlsx").await),
         "varios" => {
             let files = [file("gastos.xlsx", Some("/home/ana/Documentos/gastos.xlsx")), file("Libro sin título", None), file("Libro sin título", None)];
@@ -99,6 +101,49 @@ async fn dialog(window: &adw::ApplicationWindow, which: &str) {
             println!("{:?}", dialogs::ask_losses(window, reason, &[], false).await);
         }
     }
+}
+
+/// Los atajos de cada app, en resumen.
+fn help(window: &adw::ApplicationWindow) {
+    let petal = std::env::var("APP").is_ok_and(|v| v == "petal");
+    let file = vec![
+        ("Nuevo", "<Control>n"),
+        ("Abrir…", "<Control>o"),
+        ("Guardar", "<Control>s"),
+        ("Guardar como…", "<Control><Shift>s"),
+        ("Imprimir…", "<Control>p"),
+        ("Cerrar", "<Control>w"),
+        ("Deshacer", "<Control>z"),
+        ("Rehacer", "<Control><Shift>z"),
+        ("Buscar", "<Control>f"),
+    ];
+    let own = if petal {
+        ("Presentación", vec![("Presentar", "F5"), ("Presentar desde esta diapositiva", "<Shift>F5"), ("Diapositiva nueva", "<Control>m")])
+    } else {
+        let edges = "<Control>Left <Control>Right";
+        ("Celdas", vec![("Editar la celda", "F2"), ("Rellenar la selección", "<Control>Return"), ("Hasta el borde de los datos", edges)])
+    };
+    let interface = vec![
+        ("Mostrar u ocultar el panel lateral", "F9"),
+        ("Aumentar zoom", "<Control>plus"),
+        ("Disminuir zoom", "<Control>minus"),
+        ("Menú principal", "F10"),
+        ("Atajos de teclado", "<Control>question"),
+    ];
+    shortcuts::show(window, &[("Archivo", file), own, ("Interfaz", interface)]);
+}
+
+fn about(window: &adw::ApplicationWindow) {
+    let petal = std::env::var("APP").is_ok_and(|v| v == "petal");
+    let (name, id, comments) = if petal {
+        ("Petal", "io.github.frandavid100.petal", "Presentaciones para GNOME, con el motor DeckCraft.")
+    } else {
+        ("Stem", "io.github.frandavid100.stem", "Hojas de cálculo para GNOME, con el motor GridCraft.")
+    };
+    let repository = format!("https://github.com/frandavid100/{}", name.to_lowercase());
+    let developer = std::env::var("AUTOR").unwrap_or_else(|_| "Ana".into());
+    let news = ["Primera versión de prueba."];
+    About { name, id, version: "0.1.0", developer: &developer, comments, repository: Some(&repository), news: &news }.show(window);
 }
 
 /// La cabecera, con una historia inventada. `PASOS` dice cuántos pasos tiene.
@@ -131,6 +176,7 @@ fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
     }
     let app = window.application().unwrap();
     app.set_accels_for_action("win.undo", &["<Control>z"]);
+    app.set_accels_for_action("win.shortcuts", &["<Control>question"]);
     app.set_accels_for_action("win.redo", &["<Control><Shift>z"]);
 
     let steps = move |redo: bool| {
@@ -158,6 +204,15 @@ fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
         file.append_item(&item);
     }
     menu.append_section(None, &file);
+    let last = gio::Menu::new();
+    for (name, action, run) in [("Atajos de teclado", "shortcuts", help as fn(&adw::ApplicationWindow)), ("Acerca de", "about", about)] {
+        last.append(Some(name), Some(&format!("win.{action}")));
+        let action = gio::SimpleAction::new(action, None);
+        let weak = window.downgrade();
+        action.connect_activate(move |_, _| run(&weak.upgrade().unwrap()));
+        window.add_action(&action);
+    }
+    menu.append_section(None, &last);
     let popover = gtk::PopoverMenu::from_model(Some(&menu));
     zoom.attach(&popover);
     let header = adw::HeaderBar::new();

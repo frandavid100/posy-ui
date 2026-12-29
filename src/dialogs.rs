@@ -118,8 +118,8 @@ pub async fn open_failed(parent: &impl IsA<gtk::Widget>, name: &str, detail: &st
 /// Con `overwrite` se puede guardar encima del original.
 pub async fn ask_losses(parent: &impl IsA<gtk::Widget>, reason: &str, parts: &[String], overwrite: bool) -> Losses {
     let body = format!("{reason} {}", text("Save a copy to keep the original as it is."));
-    let title = if parts.is_empty() { "Some Content Could Be Lost" } else { "Some Content Would Be Lost" };
-    let dialog = adw::AlertDialog::new(Some(text(title)), Some(&body));
+    let title = if parts.is_empty() { text("Some Content Could Be Lost") } else { text("Some Content Would Be Lost") };
+    let dialog = adw::AlertDialog::new(Some(title), Some(&body));
     dialog.add_response("cancel", text("Cancel"));
     if overwrite {
         dialog.add_response("overwrite", text("Save Anyway"));

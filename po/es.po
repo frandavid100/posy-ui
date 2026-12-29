@@ -1,0 +1,109 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Back"
+msgstr "Atrás"
+
+msgid "More Options"
+msgstr "Más opciones"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Accent"
+msgstr "Énfasis"
+
+msgid "Theme Colors"
+msgstr "Colores del tema"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Deshacer (Ctrl+Z)"
+
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Rehacer (Ctrl+Mayús+Z)"
+
+msgid "Undo History"
+msgstr "Historial de deshacer"
+
+msgid "Redo History"
+msgstr "Historial de rehacer"
+
+msgid "Zoom Out"
+msgstr "Disminuir zoom"
+
+msgid "Zoom In"
+msgstr "Aumentar zoom"
+
+msgid "Choose the Zoom"
+msgstr "Elegir el zoom"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Discard All"
+msgstr "Descartar todo"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Save Anyway"
+msgstr "Guardar de todos modos"
+
+msgid "Save a Copy…"
+msgstr "Guardar una copia…"
+
+msgid "Save Elsewhere…"
+msgstr "Guardar en otro sitio…"
+
+msgid "Save Changes?"
+msgstr "¿Guardar los cambios?"
+
+msgid "Save Changes to “{name}”?"
+msgstr "¿Guardar los cambios de «{name}»?"
+
+msgid "If you continue without saving, your changes will be lost."
+msgstr "Si continúas sin guardar, se perderán los cambios."
+
+msgid "Select the files to save. Changes in unchecked files will be discarded."
+msgstr "Selecciona los archivos que quieres guardar. Se descartarán los cambios de los no marcados."
+
+msgid "Not saved to a file"
+msgstr "Sin guardar en un archivo"
+
+msgid "“{name}” Was Not Saved"
+msgstr "«{name}» no se ha guardado"
+
+msgid "Could Not Open “{name}”"
+msgstr "No se ha podido abrir «{name}»"
+
+msgid "Some Content Could Be Lost"
+msgstr "Podría perderse parte del contenido"
+
+msgid "Some Content Would Be Lost"
+msgstr "Se perdería parte del contenido"
+
+msgid "Save a copy to keep the original as it is."
+msgstr "Guarda una copia para conservar el original tal como está."
+
+msgid "{action} ({count} steps)"
+msgstr "{action} ({count} pasos)"
+
+msgid "Keyboard Shortcuts"
+msgstr "Atajos de teclado"

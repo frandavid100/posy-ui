@@ -155,6 +155,47 @@ Tool::menu("table", icons::TABLE, &table_menu)
 - Para compilar hace falta `glib-compile-resources`, que en Ubuntu viene con `libgtk-4-dev`.
 - El origen de cada uno está en `data/icons/SOURCES.md`.
 
+## Atajos de teclado
+
+```rust
+posy_ui::shortcuts::show(&window, &[
+    (t!("File"), vec![(t!("Open…"), "<Control>o"), (t!("Save"), "<Control>s")]),
+    (t!("Interface"), vec![(t!("Zoom In"), "<Control>plus")]),
+]);
+```
+
+- Es la ventana de GNOME, con su buscador. A los nombres se les quitan los puntos suspensivos.
+- Primero «Archivo», después los grupos propios de la app y al final «Interfaz».
+- Se abre con Ctrl+?, que pone la app.
+
+## Acerca de
+
+```rust
+let about = About { name: "Petal", id: APP_ID, version, developer, comments: t!("…"), repository: Some(page), news: &[] };
+about.show(&window);
+```
+
+- `dialog()` lo devuelve sin abrir, para añadir agradecimientos o licencias.
+- De `repository` salen la web y la página para avisar de un problema. Sin él no aparecen.
+- Lleva siempre la información para entender un fallo: versión, paquete y sistema, nada personal.
+
+## Traducción
+
+Los textos van en inglés en el código, y cada idioma en un archivo PO que se incluye en el programa.
+
+```rust
+pub static TEXTS: Catalog = Catalog::new(&[("es", include_str!("../po/es.po"))]);
+
+macro_rules! t {
+    ($text:literal) => { TEXTS.text($text) };
+}
+```
+
+- El idioma es el primero de los del sistema que esté traducido, también en `LANGUAGE=ca:es`.
+- `i18n::fill("Sort {name}", &[("name", "A")])` rellena los huecos.
+- `TEXTS.untranslated("es", "src", "t")` da los textos sin traducir, para una prueba.
+- No admite plurales ni contextos de gettext. Para otro idioma basta añadir su archivo a la lista.
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.
