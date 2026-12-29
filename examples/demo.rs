@@ -8,7 +8,7 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 use posy_ui::{
-    About, Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom,
+    About, Color, ElementMenu, Group, History, LossesButton, Palette, Placement, Room, Tool, Toolbar, Zoom,
     dialogs::{self, Unsaved},
     icons, shortcuts,
 };
@@ -50,6 +50,8 @@ fn build(app: &adw::Application) {
     edit.iter().for_each(|a| a.set_enabled(true));
 
     let bar = if petal { petal_bar() } else { stem_bar() };
+    // `BARRA` hace de preferencias guardadas.
+    bar.set_customizable(&std::env::var("BARRA").unwrap_or_default(), |saved| println!("barra {saved}"));
 
     let middle = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).halign(gtk::Align::Center).valign(gtk::Align::Start).margin_top(24).build();
     let first = gtk::CheckButton::with_label("Nada seleccionado");
@@ -75,6 +77,9 @@ fn build(app: &adw::Application) {
     window.set_size_request(300, 200);
     window.present();
     if let Ok(which) = std::env::var("DIALOGO") {
+        if which == "barra" {
+            return bar.customize(&window);
+        }
         glib::spawn_future_local(async move { dialog(&window, &which).await });
     }
 }
@@ -174,6 +179,7 @@ fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
         action.connect_activate(move |_, _| travel(redo, 1));
         window.add_action(action);
     }
+    let undone = actions[1].clone();
     let app = window.application().unwrap();
     app.set_accels_for_action("win.undo", &["<Control>z"]);
     app.set_accels_for_action("win.shortcuts", &["<Control>question"]);
@@ -217,7 +223,24 @@ fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
     zoom.attach(&popover);
     let header = adw::HeaderBar::new();
     header.pack_start(&history.root);
+    // Con `REPETIR`, lo hecho se puede repetir cuando no queda nada que rehacer.
+    if std::env::var("REPETIR").is_ok() {
+        let repeat = gio::SimpleAction::new("repeat", None);
+        repeat.connect_activate(|_, _| println!("repetir 1"));
+        window.add_action(&repeat);
+        app.set_accels_for_action("win.repeat", &["F4"]);
+        let recent = || ["Combinar celdas", "Bordes", "Negrita", "Color de relleno", "Cursiva"].map(String::from).to_vec();
+        history.set_repeat("win.repeat", recent, |count| println!("repetir {count}"));
+        history.show_repeat(!undone.is_enabled());
+        undone.connect_enabled_notify(move |redo| history.show_repeat(!redo.is_enabled()));
+    }
+    let losses = LossesButton::new("win.insert");
+    if std::env::var("AVISOS").is_ok() {
+        let parts = ["Segmentación de datos «Mes»", "Segmentación de datos «Categoría»", "Escala de tiempo"].map(String::from);
+        losses.show("Stem no muestra estas partes como Excel, y al guardar el libro se pierden:", &parts);
+    }
     header.pack_end(&gtk::MenuButton::builder().icon_name("view-more-symbolic").popover(&popover).tooltip_text("Menú del documento").build());
+    header.pack_end(&losses.root);
     header
 }
 

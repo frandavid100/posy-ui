@@ -72,7 +72,8 @@ pub async fn ask_save_all(parent: &impl IsA<gtk::Widget>, files: &[Unsaved]) -> 
             let check = gtk::CheckButton::builder().active(true).valign(gtk::Align::Center).build();
             check.update_property(&[gtk::accessible::Property::Label(name)]);
             let place = file.place.as_deref().unwrap_or(text("Not saved to a file"));
-            let row = adw::ActionRow::builder().use_markup(false).title(name).subtitle(place).title_lines(2).subtitle_lines(2).activatable_widget(&check).build();
+            let row = style::plain_row(name, place);
+            row.set_activatable_widget(Some(&check));
             row.add_prefix(&check);
             list.append(&row);
             check
@@ -128,7 +129,7 @@ pub async fn ask_losses(parent: &impl IsA<gtk::Widget>, reason: &str, parts: &[S
     dialog.add_response("copy", text("Save a Copy…"));
     if !parts.is_empty() {
         let list = list();
-        parts.iter().for_each(|part| list.append(&adw::ActionRow::builder().use_markup(false).title(part).title_lines(2).build()));
+        parts.iter().for_each(|part| list.append(&style::plain_row(part, "")));
         dialog.set_extra_child(Some(&scrolled(&list)));
     }
     match ask(&dialog, parent, "copy").await.as_str() {

@@ -30,7 +30,10 @@ const SWATCH: (i32, i32) = (28, 24);
 #[derive(Clone)]
 pub struct Palette {
     pub root: gtk::Box,
-    areas: Vec<gtk::DrawingArea>,
+    /// Las muestras del tema, con su botón.
+    areas: Vec<(gtk::Button, gtk::DrawingArea)>,
+    /// La señal de la opción sin color.
+    clear: Option<(gtk::Button, gtk::Image)>,
     theme: Rc<RefCell<Theme>>,
     current: Rc<Current>,
 }
@@ -56,42 +59,63 @@ impl Palette {
             });
         };
         let theme = Rc::new(RefCell::new([gdk::RGBA::WHITE; 10]));
+        let current = Rc::new(Current::default());
         let mut areas = Vec::new();
         let row = gtk::Box::builder().homogeneous(true).css_classes(["posy-theme"]).build();
         for index in 0..theme.borrow().len() {
-            let colors = theme.clone();
-            let (button, area) = swatch(&name(index), move || colors.borrow()[index]);
+            let (colors, state) = (theme.clone(), current.clone());
+            let (button, area) = swatch(&name(index), move || (colors.borrow()[index], state.color.get() == Some(Color::Theme(index))));
             choose(&button, Color::Theme(index));
             row.append(&button);
-            areas.push(area);
+            areas.push((button, area));
         }
         let caption = gtk::Label::builder().label(text("Theme Colors")).xalign(0.0).css_classes(["posy-title"]).build();
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-palette"]).build();
-        let current = Rc::new(Current::default());
         root.append(&standard(pick.clone(), current.clone()));
         root.append(&caption);
         root.append(&row);
-        if let Some(none) = none.into() {
-            let clear = gtk::Button::builder().label(none).css_classes(["flat", "posy-row"]).build();
+        let clear = none.into().map(|none| {
+            let check = gtk::Image::builder().icon_name("object-select-symbolic").visible(false).build();
+            // El nombre no se mueve al aparecer la señal.
+            let line = gtk::CenterBox::new();
+            line.set_center_widget(Some(&gtk::Label::new(Some(none))));
+            line.set_end_widget(Some(&check));
+            let clear = gtk::Button::builder().child(&line).accessible_role(gtk::AccessibleRole::Radio).css_classes(["flat", "posy-row"]).build();
+            clear.update_property(&[gtk::accessible::Property::Label(none)]);
             choose(&clear, Color::None);
             root.append(&clear);
-        }
-        Self { root, areas, theme, current }
+            (clear, check)
+        });
+        let palette = Self { root, areas, clear, theme, current };
+        palette.set_current(None);
+        palette
     }
 
     /// Los colores del documento abierto. Se puede llamar cada vez: si no cambian, no hace nada.
     pub fn set_theme(&self, theme: &Theme) {
         if self.theme.replace(*theme) != *theme {
-            self.areas.iter().for_each(|area| area.queue_draw());
+            self.areas.iter().for_each(|(_, area)| area.queue_draw());
         }
     }
 
-    /// El color de la selección, para marcarlo si está en el selector estándar. Con `None`, o si no
-    /// se llama, no se marca ninguno.
+    /// El color de la selección, para marcarlo. Con `None`, o si no se llama, no se marca ninguno.
+    /// Uno fijo se marca solo en el selector estándar, aunque coincida con uno del tema.
     pub fn set_current(&self, color: Option<Color>) {
         self.current.color.set(color);
         if let Some(chooser) = self.root.first_child() {
             mark(&chooser, &self.current);
+        }
+        let check = |button: &gtk::Button, on| {
+            let state = if on { gtk::AccessibleTristate::True } else { gtk::AccessibleTristate::False };
+            button.update_state(&[gtk::accessible::State::Checked(state)]);
+        };
+        for (index, (button, area)) in self.areas.iter().enumerate() {
+            check(button, color == Some(Color::Theme(index)));
+            area.queue_draw();
+        }
+        if let Some((button, image)) = &self.clear {
+            check(button, color == Some(Color::None));
+            image.set_visible(color == Some(Color::None));
         }
     }
 }
@@ -215,10 +239,11 @@ fn mark(chooser: &gtk::Widget, current: &Current) {
     }
 }
 
-fn swatch(name: &str, color: impl Fn() -> gdk::RGBA + 'static) -> (gtk::Button, gtk::DrawingArea) {
+/// `color` da el color y si es el actual.
+fn swatch(name: &str, color: impl Fn() -> (gdk::RGBA, bool) + 'static) -> (gtk::Button, gtk::DrawingArea) {
     let area = gtk::DrawingArea::builder().content_width(20).content_height(20).build();
     area.set_draw_func(move |_, cr, w, h| {
-        let color = color();
+        let (color, current) = color();
         let (w, h, radius) = (f64::from(w), f64::from(h), 4.0);
         cr.new_sub_path();
         for (x, y, from) in [(w - radius, radius, -90.0_f64), (w - radius, h - radius, 0.0), (radius, h - radius, 90.0), (radius, radius, 180.0)] {
@@ -230,8 +255,19 @@ fn swatch(name: &str, color: impl Fn() -> gdk::RGBA + 'static) -> (gtk::Button, 
         cr.set_source_rgba(0.5, 0.5, 0.5, 0.45);
         cr.set_line_width(1.0);
         let _ = cr.stroke();
+        if current {
+            // La misma señal que pone GTK, en blanco o en negro según el color.
+            let light = 0.299 * color.red() + 0.587 * color.green() + 0.114 * color.blue() > 0.6;
+            let ink = if light { 0.0 } else { 1.0 };
+            cr.set_source_rgba(ink, ink, ink, 0.85);
+            cr.set_line_width(2.0);
+            cr.move_to(w * 0.27, h * 0.52);
+            cr.line_to(w * 0.43, h * 0.68);
+            cr.line_to(w * 0.74, h * 0.34);
+            let _ = cr.stroke();
+        }
     });
-    let button = gtk::Button::builder().child(&area).css_classes(["flat", "posy-swatch"]).tooltip_text(name).build();
+    let button = gtk::Button::builder().child(&area).accessible_role(gtk::AccessibleRole::Radio).css_classes(["flat", "posy-swatch"]).tooltip_text(name).build();
     button.update_property(&[gtk::accessible::Property::Label(name)]);
     (button, area)
 }
