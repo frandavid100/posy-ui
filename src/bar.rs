@@ -272,6 +272,59 @@ impl Toolbar {
         self.closed.borrow_mut().push(Rc::new(run));
     }
 
+    /// Abre una herramienta por su nombre, esté en la barra o en ⋮, como al pulsarla: un menú se
+    /// despliega, un botón se pulsa y un control recibe el foco. `false` si ahora no se puede usar,
+    /// porque está en gris o es de un elemento que no está seleccionado.
+    pub fn open(self: &Rc<Self>, id: &str) -> bool {
+        let Some(tool) = self.tools().chain(&self.end).find(|tool| tool.id == id) else { return false };
+        let waits = !tool.widget.get_visible();
+        if !self.root.is_mapped() || !tool.widget.is_sensitive() || self.placement(tool).is_none() || (waits && !self.more.is_mapped()) {
+            return false;
+        }
+        let owner = tool.widget.downcast_ref::<gtk::MenuButton>();
+        let lent = self.more.popover().filter(|menu| *menu != self.menu);
+        if let Some(lent) = &lent {
+            if owner.is_some_and(|owner| owner.popover().is_none()) && lent.is_visible() {
+                return true; // Ya está abierta en ⋮.
+            }
+            // Ese menú vuelve a su botón en cuanto pueda; después se abre este.
+            lent.popdown();
+            let (weak, id) = (Rc::downgrade(self), id.to_owned());
+            glib::idle_add_local_once(move || {
+                if let Some(bar) = weak.upgrade() {
+                    bar.open(&id);
+                }
+            });
+            return true;
+        }
+        for other in self.tools().chain(&self.end).filter(|other| other.id != id) {
+            if let Some(menu) = other.widget.downcast_ref::<gtk::MenuButton>().and_then(|other| other.popover()) {
+                menu.popdown();
+            }
+        }
+        if let (true, None, false) = (waits, owner, tool.widget.is::<gtk::Button>()) {
+            // El control se usa dentro de ⋮.
+            self.more.popup();
+            tool.widget.child_focus(gtk::DirectionType::TabForward);
+            return true;
+        }
+        self.lending.set(waits && owner.is_some());
+        self.menu.popdown();
+        self.lending.set(false);
+        if !waits && let Some(line) = tool.widget.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+            line.scroll_to(&tool.widget, None);
+        }
+        match (owner, tool.widget.downcast_ref::<gtk::Button>()) {
+            (Some(owner), _) if waits => self.lend(owner),
+            (Some(owner), _) => owner.popup(),
+            (_, Some(button)) => button.emit_clicked(),
+            _ => {
+                tool.widget.child_focus(gtk::DirectionType::TabForward);
+            }
+        }
+        true
+    }
+
     pub(crate) fn tools(&self) -> impl Iterator<Item = &Tool> {
         self.groups.iter().flat_map(|group| group.ordered())
     }
