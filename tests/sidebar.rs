@@ -153,6 +153,12 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.review.set_comparison(Some("old"));
     settle();
     assert!(label(root, "Compared with “old”"));
+    sidebar.review.set_comparison_note(Some("By position"));
+    assert!(label(root, "By position"));
+    sidebar.review.set_comparison(None);
+    assert!(!label(root, "By position"));
+    sidebar.review.set_comparison(Some("old"));
+    settle();
     tip(root, "End Comparison").emit_clicked();
     assert_eq!(acts.take(), [Act::Go("c".into()), Act::Do("c".into(), "fix"), Act::Compare, Act::EndComparison]);
 
