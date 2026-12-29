@@ -11,6 +11,7 @@ pub mod menu;
 pub mod outline;
 pub mod palette;
 pub mod review;
+mod rows;
 pub mod search;
 pub mod shortcuts;
 pub mod sidebar;

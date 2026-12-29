@@ -228,6 +228,9 @@ cuál hay que ir. `outline.select` marca dónde está el usuario.
 `connect_act` dice qué se ha pulsado: ir al sitio, uno de sus botones o una respuesta.
 
 - Lo que se está escribiendo no se pierde cuando cambia la lista.
+- Se puede llamar a `set` en cada cambio aunque haya cientos: solo se rehace lo que cambia, y una lista
+  larga se llena poco a poco. Para eso el `id` tiene que ser el mismo mientras lo sea el hallazgo, sin
+  depender de su número en la lista. Lo mismo vale en Estructura. `examples/speed.rs` lo mide.
 - `sidebar.reveal(&id)` va a la tarjeta de un hallazgo y le da el foco, para cuando se pulsa su marca
   en el documento. Si el panel está cerrado, la app lo abre antes.
 - Con `set_can_compare(true)` sale el botón de comparar. Al empezar, la app llama a `set_comparison`

@@ -8,6 +8,7 @@ use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{
     i18n::{fill, text},
+    rows::{self, List, Rows},
     style,
 };
 
@@ -73,6 +74,16 @@ pub struct Review {
     state: Rc<State>,
 }
 
+/// Todo lo que cambia el aspecto de una tarjeta.
+#[derive(PartialEq)]
+struct Shown {
+    finding: Finding,
+    /// El icono y el nombre de su tipo.
+    kind: Option<(&'static str, String)>,
+    /// Se le está escribiendo una respuesta.
+    writing: bool,
+}
+
 type Run = RefCell<Option<Rc<dyn Fn(Act)>>>;
 
 struct State {
@@ -86,6 +97,7 @@ struct State {
     comparing: Cell<bool>,
     kinds: RefCell<Vec<Kind>>,
     findings: RefCell<Vec<Finding>>,
+    rows: List<Shown>,
     /// La respuesta a medio escribir. Sobrevive a los cambios de la lista.
     draft: RefCell<Option<(String, gtk::TextBuffer)>>,
     filling: Cell<bool>,
@@ -126,6 +138,7 @@ impl Review {
         root.append(&empty);
         let state = Rc::new(State {
             filter,
+            rows: List::new(&cards, 12),
             cards,
             empty,
             compare,
@@ -201,12 +214,13 @@ impl Review {
             if !root.is_mapped() || !placed.replace(true) {
                 return glib::ControlFlow::Continue;
             }
-            let id = state.wanted.borrow().clone().unwrap_or_default();
-            let card = std::iter::successors(state.cards.first_child(), |c| c.next_sibling()).find(|c| c.widget_name() == id);
-            let Some(card) = card else {
+            let id = state.wanted.borrow().clone();
+            let Some(index) = state.rows.position(|shown| Some(&shown.finding.id) == id.as_ref()) else {
                 state.wanted.replace(None);
                 return glib::ControlFlow::Break;
             };
+            // Con las de encima ya puestas, no se moverá.
+            let Some(card) = state.rows.row(index).filter(|_| state.rows.settled(index)) else { return glib::ControlFlow::Continue };
             if card.height() == 0 {
                 return glib::ControlFlow::Continue;
             }
@@ -277,11 +291,6 @@ impl State {
     }
 
     fn rebuild(self: &Rc<Self>) {
-        // Tras aplicar o descartar una tarjeta, el foco sigue en la que ocupa su sitio.
-        let at = self.cards.focus_child().and_then(|child| std::iter::successors(self.cards.first_child(), |c| c.next_sibling()).position(|c| c == child));
-        while let Some(card) = self.cards.first_child() {
-            self.cards.remove(&card);
-        }
         let findings = self.findings.borrow();
         if self.draft.borrow().as_ref().is_some_and(|(id, _)| !findings.iter().any(|f| f.id == *id)) {
             self.draft.replace(None);
@@ -290,10 +299,16 @@ impl State {
             0 | gtk::INVALID_LIST_POSITION => None,
             n => Some(n as usize - 1),
         };
-        for finding in findings.iter().filter(|f| kind.is_none_or(|k| f.kind == k)) {
-            self.cards.append(&self.card(finding));
-        }
-        let none = self.cards.first_child().is_none();
+        let kinds = self.kinds.borrow();
+        let draft = self.draft.borrow().as_ref().map(|(id, _)| id.clone());
+        let shown = findings.iter().filter(|f| kind.is_none_or(|k| f.kind == k)).map(|f| Shown {
+            finding: f.clone(),
+            kind: kinds.get(f.kind).map(|k| (k.icon, k.name.clone())),
+            writing: draft.as_ref() == Some(&f.id),
+        });
+        let shown: Vec<_> = shown.collect();
+        drop((findings, kinds));
+        let none = shown.is_empty();
         self.cards.set_visible(!none);
         self.empty.set_visible(none);
         let kinds = self.kinds.borrow();
@@ -302,25 +317,17 @@ impl State {
             None => (text("Nothing to Review"), ""),
         };
         style::set_empty(&self.empty, title, hint);
-        if let Some(at) = at {
-            let last = self.cards.observe_children().n_items().saturating_sub(1);
-            let card = std::iter::successors(self.cards.first_child(), |c| c.next_sibling()).nth(at.min(last as usize));
-            match card {
-                Some(card) => card.child_focus(gtk::DirectionType::TabForward),
-                None => self.filter.grab_focus(),
-            };
-        }
+        rows::update(self, shown);
     }
 
-    fn card(self: &Rc<Self>, finding: &Finding) -> gtk::Box {
+    fn card(self: &Rc<Self>, Shown { finding, kind, .. }: &Shown) -> gtk::Box {
         let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["posy-finding"]).build();
-        card.set_widget_name(&finding.id);
         if finding.resolved {
             card.add_css_class("resolved");
         }
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        if let Some(kind) = self.kinds.borrow().get(finding.kind) {
-            head.append(&gtk::Image::builder().icon_name(kind.icon).valign(gtk::Align::Start).margin_top(2).tooltip_text(&kind.name).build());
+        if let Some((icon, name)) = kind {
+            head.append(&gtk::Image::builder().icon_name(*icon).valign(gtk::Align::Start).margin_top(2).tooltip_text(name).build());
         }
         head.append(&words(&finding.title, &["heading"]));
         if !finding.date.is_empty() {
@@ -372,13 +379,9 @@ impl State {
             reply.connect_clicked(glib::clone!(
                 #[weak(rename_to = state)]
                 self,
-                #[weak]
-                card,
-                move |reply| {
-                    reply.set_visible(false);
-                    let buffer = gtk::TextBuffer::new(None);
-                    state.draft.replace(Some((id.clone(), buffer.clone())));
-                    card.append(&state.composer(&id, &buffer));
+                move |_| {
+                    state.draft.replace(Some((id.clone(), gtk::TextBuffer::new(None))));
+                    state.rebuild();
                 }
             ));
             line.append(&reply);
@@ -495,6 +498,29 @@ impl State {
             }
         ));
         root
+    }
+}
+
+impl Rows for State {
+    type Item = Shown;
+
+    fn rows(&self) -> &List<Shown> {
+        &self.rows
+    }
+
+    fn key(shown: &Shown) -> String {
+        shown.finding.id.clone()
+    }
+
+    fn build(self: &Rc<Self>, shown: &Shown) -> gtk::Widget {
+        self.card(shown).upcast()
+    }
+
+    fn refocus(&self, card: Option<&gtk::Widget>) {
+        match card {
+            Some(card) => card.child_focus(gtk::DirectionType::TabForward),
+            None => self.filter.grab_focus(),
+        };
     }
 }
 

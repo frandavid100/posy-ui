@@ -9,6 +9,7 @@ use gtk::{glib, prelude::*};
 
 use crate::{
     i18n::{fill, text},
+    rows::{self, List, Rows},
     style,
 };
 
@@ -36,8 +37,8 @@ struct State {
     list: gtk::ListBox,
     empty: gtk::Box,
     items: RefCell<Vec<Item>>,
-    /// Los que tienen fila ahora, en el orden de la lista.
-    rows: RefCell<Vec<String>>,
+    /// Los que se ven, y si están plegados. Los que no tienen nada debajo, `None`.
+    rows: List<(Item, Option<bool>)>,
     collapsed: RefCell<HashSet<String>>,
     selected: RefCell<Option<String>>,
     filling: Cell<bool>,
@@ -60,10 +61,10 @@ impl Outline {
         root.append(&empty);
         let state = Rc::new(State {
             filter,
+            rows: List::new(&list, 40),
             list,
             empty,
             items: RefCell::default(),
-            rows: RefCell::default(),
             collapsed: RefCell::default(),
             selected: RefCell::default(),
             filling: Cell::default(),
@@ -82,7 +83,7 @@ impl Outline {
             #[weak]
             state,
             move |_, row| {
-                let id = state.rows.borrow().get(row.index() as usize).cloned();
+                let id = state.rows.index(row).and_then(|index| state.rows.with(index, |(item, _)| item.id.clone()));
                 let run = state.run.borrow().clone();
                 if let (Some(id), Some(run)) = (id, run) {
                     state.selected.replace(Some(id.clone()));
@@ -128,8 +129,6 @@ impl Outline {
 
 impl State {
     fn rebuild(self: &Rc<Self>) {
-        let focused = self.list.focus_child().and_downcast::<gtk::ListBoxRow>().map(|row| row.index());
-        self.list.remove_all();
         let items = self.items.borrow();
         let kind = self.filter.selected().checked_sub(1).filter(|_| self.filter.selected() != gtk::INVALID_LIST_POSITION).map(|k| k as usize);
         let items = items.as_slice();
@@ -151,22 +150,20 @@ impl State {
             if closed {
                 hidden = Some(item.level);
             }
-            self.list.append(&self.row(item, parent.then_some(closed)));
-            rows.push(item.id.clone());
+            rows.push((item.clone(), parent.then_some(closed)));
         }
         self.empty.set_visible(rows.is_empty());
         self.list.set_visible(!rows.is_empty());
-        self.rows.replace(rows);
-        self.mark();
-        if let Some(row) = focused.and_then(|i| self.list.row_at_index(i)) {
-            row.grab_focus();
-        }
+        rows::update(self, rows);
     }
 
     fn mark(&self) {
         let selected = self.selected.borrow();
-        let at = self.rows.borrow().iter().position(|id| Some(id) == selected.as_ref());
-        self.list.select_row(at.and_then(|i| self.list.row_at_index(i as i32)).as_ref());
+        let at = selected.as_ref().and_then(|id| self.rows.position(|(item, _)| item.id == *id));
+        let row = at.and_then(|index| self.rows.row(index)).and_downcast::<gtk::ListBoxRow>();
+        if self.list.selected_row() != row {
+            self.list.select_row(row.as_ref());
+        }
     }
 
     fn row(self: &Rc<Self>, item: &Item, closed: Option<bool>) -> gtk::ListBoxRow {
@@ -208,12 +205,35 @@ impl State {
             collapsed.insert(id.into());
         }
         drop(collapsed);
-        let at = self.rows.borrow().iter().position(|row| row == id);
         self.rebuild();
         // El botón pulsado ya no existe: el foco pasa al nuevo.
-        if let Some(row) = at.and_then(|i| self.list.row_at_index(i as i32)) {
+        if let Some(row) = self.rows.position(|(item, _)| item.id == id).and_then(|at| rows::reach(self, at)) {
             row.grab_focus();
             row.child_focus(gtk::DirectionType::TabForward);
         }
+    }
+}
+
+impl Rows for State {
+    type Item = (Item, Option<bool>);
+
+    fn rows(&self) -> &List<(Item, Option<bool>)> {
+        &self.rows
+    }
+
+    fn key((item, _): &(Item, Option<bool>)) -> String {
+        item.id.clone()
+    }
+
+    fn build(self: &Rc<Self>, (item, closed): &(Item, Option<bool>)) -> gtk::Widget {
+        self.row(item, *closed).upcast()
+    }
+
+    fn filled(&self) {
+        self.mark();
+    }
+
+    fn refocus(&self, row: Option<&gtk::Widget>) {
+        row.unwrap_or(self.filter.upcast_ref()).grab_focus();
     }
 }

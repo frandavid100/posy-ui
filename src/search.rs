@@ -10,7 +10,12 @@ use std::{
 
 use gtk::{glib, prelude::*};
 
-use crate::{i18n::text, icons, style};
+use crate::{
+    i18n::text,
+    icons,
+    rows::{self, List, Rows},
+    style,
+};
 
 /// Más filas no ayudan a encontrar nada y tardan en dibujarse.
 const SHOWN: usize = 300;
@@ -77,6 +82,8 @@ struct State {
     status: gtk::Box,
     place: String,
     hits: RefCell<Vec<Hit>>,
+    /// Cada resultado de la lista, y si lleva el botón de reemplazar.
+    rows: List<(Hit, bool)>,
     /// La última búsqueda pedida.
     asked: RefCell<Option<Query>>,
     /// El último resultado visitado.
@@ -147,6 +154,7 @@ impl Search {
             whole,
             scope,
             all,
+            rows: List::new(&list, 40),
             list,
             status,
             place: place.into(),
@@ -254,16 +262,19 @@ impl State {
         self.list.connect_row_activated(glib::clone!(
             #[weak(rename_to = state)]
             self,
-            move |_, row| state.visit(row.index() as usize)
+            move |_, row| {
+                if let Some(index) = state.rows.index(row) {
+                    state.visit(index);
+                }
+            }
         ));
         let weak = Rc::downgrade(self);
         self.list.set_header_func(move |row, before| {
             let Some(state) = weak.upgrade() else { return };
-            let hits = state.hits.borrow();
-            let group = |row: &gtk::ListBoxRow| hits.get(row.index() as usize).map_or("", |hit| hit.group.as_str());
+            let group = |row: &gtk::ListBoxRow| state.rows.index(row).and_then(|index| state.rows.with(index, |(hit, _)| hit.group.clone())).unwrap_or_default();
             let name = group(row);
             let new = !name.is_empty() && before.is_none_or(|before| group(before) != name);
-            let header = || gtk::Label::builder().label(name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading", "posy-group"]).build();
+            let header = || gtk::Label::builder().label(&name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading", "posy-group"]).build();
             row.set_header(new.then(header).as_ref());
         });
     }
@@ -294,14 +305,10 @@ impl State {
     }
 
     fn set(self: &Rc<Self>, hits: Vec<Hit>) {
-        // El botón de reemplazar de cada fila depende de la opción, no solo de los resultados.
-        let shown = self.list.has_css_class("posy-replacing") == self.replacing.is_active();
-        if *self.hits.borrow() != hits || !shown {
+        if *self.hits.borrow() != hits {
             self.hits.replace(hits);
-            self.fill();
-        } else {
-            self.explain();
         }
+        self.fill();
         let count = self.count();
         if let Some(index) = self.replaced.take().filter(|_| count > 0) {
             self.visit(index.min(count - 1));
@@ -314,25 +321,12 @@ impl State {
     }
 
     fn fill(self: &Rc<Self>) {
-        let focused = self.list.focus_child().is_some();
-        self.list.remove_all();
-        self.list.set_css_classes(if self.replacing.is_active() { &["navigation-sidebar", "posy-replacing"] } else { &["navigation-sidebar"] });
-        let hits = self.hits.borrow();
-        for (index, hit) in hits.iter().take(SHOWN).enumerate() {
-            self.list.append(&self.row(index, hit));
-        }
-        self.all.set_sensitive(!hits.is_empty());
-        drop(hits);
+        // El botón de reemplazar de cada fila depende de la opción, no solo de los resultados.
+        let replacing = self.replacing.is_active();
+        let rows: Vec<_> = self.hits.borrow().iter().take(SHOWN).map(|hit| (hit.clone(), replacing)).collect();
+        self.all.set_sensitive(!rows.is_empty());
         self.explain();
-        let row = self.current.get().and_then(|index| self.list.row_at_index(index as i32));
-        self.list.select_row(row.as_ref());
-        // Al rehacer la lista se pierde el foco de la fila, y las teclas irían a otro sitio.
-        if focused {
-            match row {
-                Some(row) => row.grab_focus(),
-                None => self.entry.grab_focus(),
-            };
-        }
+        rows::update(self, rows);
     }
 
     fn explain(&self) {
@@ -350,7 +344,7 @@ impl State {
         self.status.set_visible(total == 0 || total > SHOWN);
     }
 
-    fn row(self: &Rc<Self>, index: usize, hit: &Hit) -> gtk::ListBoxRow {
+    fn row(self: &Rc<Self>, hit: &Hit, replacing: bool) -> gtk::ListBoxRow {
         let line = gtk::Box::builder().spacing(6).build();
         let snippet = gtk::Label::builder().xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(1).build();
         snippet.set_markup(&markup(hit));
@@ -364,12 +358,16 @@ impl State {
             place.set_tooltip_text(Some(&hit.place_name));
         }
         line.append(&place);
-        if self.replacing.is_active() {
+        let row = gtk::ListBoxRow::new();
+        if replacing {
             let button = icon_button(text("Replace This Match"));
             button.connect_clicked(glib::clone!(
                 #[weak(rename_to = state)]
                 self,
+                #[weak]
+                row,
                 move |_| {
+                    let Some(index) = state.rows.index(&row) else { return };
                     state.replaced.set(Some(index));
                     state.current.set(Some(index));
                     state.tell(Act::Replace(index, state.replacement.text().into()));
@@ -377,7 +375,8 @@ impl State {
             ));
             line.append(&button);
         }
-        gtk::ListBoxRow::builder().child(&line).build()
+        row.set_child(Some(&line));
+        row
     }
 
     fn step(self: &Rc<Self>, forward: bool) {
@@ -396,9 +395,9 @@ impl State {
         }
     }
 
-    fn visit(&self, index: usize) {
+    fn visit(self: &Rc<Self>, index: usize) {
         self.current.set(Some(index));
-        let row = self.list.row_at_index(index as i32);
+        let row = rows::reach(self, index).and_downcast::<gtk::ListBoxRow>();
         self.list.select_row(row.as_ref());
         if let Some(row) = row {
             self.reveal(&row);
@@ -436,6 +435,35 @@ impl State {
         if let Some(run) = run {
             run(act);
         }
+    }
+}
+
+impl Rows for State {
+    type Item = (Hit, bool);
+
+    fn rows(&self) -> &List<(Hit, bool)> {
+        &self.rows
+    }
+
+    /// El sitio y el texto: al escribir otra letra, la fila de antes sigue valiendo.
+    fn key((hit, _): &(Hit, bool)) -> String {
+        [hit.group.as_str(), &hit.place, &hit.place_name, &hit.text].join("\n")
+    }
+
+    fn build(self: &Rc<Self>, (hit, replacing): &(Hit, bool)) -> gtk::Widget {
+        self.row(hit, *replacing).upcast()
+    }
+
+    fn filled(&self) {
+        let row = self.current.get().and_then(|index| self.rows.row(index)).and_downcast::<gtk::ListBoxRow>();
+        if self.list.selected_row() != row {
+            self.list.select_row(row.as_ref());
+        }
+    }
+
+    // Sin el foco en ninguna fila, las teclas irían a otro sitio.
+    fn refocus(&self, row: Option<&gtk::Widget>) {
+        row.unwrap_or(self.entry.upcast_ref()).grab_focus();
     }
 }
 

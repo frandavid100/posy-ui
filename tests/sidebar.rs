@@ -51,12 +51,67 @@ fn sidebar() {
     outline(&sidebar, &root);
     review(&sidebar, &root);
     reveal(&sidebar, &window);
+    long(&sidebar, &window);
+}
+
+/// Una lista larga se llena poco a poco, y lo que no cambia sigue siendo la misma tarjeta.
+fn long(sidebar: &Sidebar, window: &adw::Window) {
+    let finding = |i: usize| Finding { id: format!("n{i}"), title: format!("Aviso {i}"), actions: vec![("fix", "Fix".into())], ..Default::default() };
+    let cards = || {
+        let first = find(sidebar.review.root.upcast_ref(), &|w| w.has_css_class("posy-finding")).unwrap();
+        std::iter::successors(Some(first), |w| w.next_sibling()).collect::<Vec<_>>()
+    };
+    let scroll = sidebar.review.root.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>().unwrap();
+    let place = || scroll.vadjustment().value();
+    let wait = |count: usize| {
+        (0..30).any(|_| {
+            settle();
+            cards().len() == count
+        })
+    };
+    let mut list: Vec<_> = (0..300).map(finding).collect();
+    sidebar.review.set_filter(None);
+    sidebar.review.set(list.clone());
+    assert!(cards().len() < 40, "no se ponen todas de golpe");
+    assert!(sidebar.reveal("n250"));
+    assert!(wait(300));
+    settle();
+    let focused = || gtk::prelude::GtkWindowExt::focus(window).and_then(|w| w.ancestor(gtk::Box::static_type()));
+    assert_eq!(focused().as_ref(), cards().get(250), "espera a que esté su tarjeta");
+    // Cambia una que no se ve y se quita otra de más abajo.
+    let (before, at) = (cards(), place());
+    list[10].title = "Otro".into();
+    list.remove(280);
+    sidebar.review.set(list.clone());
+    settle();
+    let after = cards();
+    assert_eq!(after.len(), 299);
+    assert!(after.iter().enumerate().all(|(i, card)| (i == 10) != (*card == before[i + usize::from(i >= 280)])));
+    assert_eq!((focused().as_ref(), place()), (after.get(250), at));
+    // Cambian todas: la del foco, al momento, y las demás en su sitio.
+    list.iter_mut().for_each(|f| f.text = "Texto".into());
+    sidebar.review.set(list.clone());
+    assert_eq!(cards().len(), 299);
+    assert_eq!(focused().as_ref(), cards().get(250));
+    settle();
+    settle();
+    // Se quita la que tiene el foco: pasa a la siguiente.
+    list.remove(250);
+    sidebar.review.set(list.clone());
+    settle();
+    assert_eq!((focused().as_ref(), cards().len()), (cards().get(250), 298));
 }
 
 fn reveal(sidebar: &Sidebar, window: &adw::Window) {
     let finding = |i: usize| Finding { id: format!("f{i}"), kind: i % 2, title: format!("Hallazgo {i}"), text: "Texto".into(), ..Default::default() };
     let list: Vec<_> = (0..40).map(finding).collect();
-    let card = || gtk::prelude::GtkWindowExt::focus(window).and_then(|w| w.ancestor(gtk::Box::static_type())).map(|card| card.widget_name().to_string());
+    let card = || {
+        gtk::prelude::GtkWindowExt::focus(window)
+            .and_then(|w| w.ancestor(gtk::Box::static_type()))
+            .and_then(|card| find(&card, &|w| w.has_css_class("heading")))
+            .and_downcast::<gtk::Label>()
+            .map(|title| title.label().replace("Hallazgo ", "f"))
+    };
     let top = |sidebar: &Sidebar| {
         let scroll = sidebar.review.root.ancestor(gtk::ScrolledWindow::static_type()).unwrap();
         let card = find(sidebar.review.root.upcast_ref(), &|w| w.focus_child().is_some() && w.has_css_class("posy-finding")).unwrap();

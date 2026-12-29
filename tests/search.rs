@@ -114,13 +114,25 @@ fn search() {
 
     texts.replace((0..400).map(|_| ("", "abono")).collect());
     search.entry.set_text("abono");
-    settle();
-    assert_eq!(list(&search).observe_children().n_items(), 300);
+    let rows = || list(&search).observe_children().n_items();
+    // Se llena poco a poco.
+    assert!(
+        (0..20).any(|_| {
+            settle();
+            rows() == 300
+        }),
+        "{}",
+        rows()
+    );
+    // Ir a una fila que falta la pone, con las de encima.
+    search.entry.set_text("abon");
+    search.step(false);
+    assert_eq!(selected(&search), Some(299));
     assert!(shows(&search, "400 results. The first 300 are listed."));
     search.step(false);
     settle();
     let place = list(&search).adjustment().unwrap();
     assert!(place.value() + place.page_size() > place.upper() - 2.0, "se ve la fila elegida");
     search.entry.emit_by_name::<()>("stop-search", &[]);
-    assert_eq!(acts.take(), [Act::Go(299), Act::Close]);
+    assert_eq!(acts.take(), [Act::Go(299), Act::Go(298), Act::Close]);
 }
