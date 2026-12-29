@@ -5,21 +5,10 @@ pub(crate) fn text(id: &'static str) -> &'static str {
     match id {
         "Back" if spanish => "Atrás",
         "More Options" if spanish => "Más opciones",
-        "Other Color…" if spanish => "Otro color…",
         "Background" if spanish => "Fondo",
         "Text" if spanish => "Texto",
         "Accent" if spanish => "Énfasis",
         "Theme Colors" if spanish => "Colores del tema",
-        "GNOME Colors" if spanish => "Colores de GNOME",
-        "Blue" if spanish => "Azul",
-        "Green" if spanish => "Verde",
-        "Yellow" if spanish => "Amarillo",
-        "Orange" if spanish => "Naranja",
-        "Red" if spanish => "Rojo",
-        "Purple" if spanish => "Morado",
-        "Brown" if spanish => "Marrón",
-        "Light" if spanish => "Claro",
-        "Dark" if spanish => "Oscuro",
         _ => id,
     }
 }

@@ -1,8 +1,12 @@
-//! Elegir un color: los diez del tema del documento, los de GNOME, ninguno, o cualquier otro.
+//! Elegir un color: con el selector estándar de GTK, como en Leaf, o entre los diez colores del
+//! tema del documento, que van debajo en su propia sección.
 //!
 //! Un color del tema se da por su sitio, no por su valor, para que el documento lo guarde ligado
 //! al tema y cambie con él. El selector de GTK no sabe hacerlo: solo devuelve el valor.
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gtk::{gdk, glib, prelude::*};
 
@@ -20,18 +24,8 @@ pub enum Color {
 /// Fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis: el orden de Excel y PowerPoint.
 pub type Theme = [gdk::RGBA; 10];
 
-/// La paleta de GNOME, en el orden y con los valores del selector de GTK: una columna por color.
-const GNOME: [(&str, [&str; 5]); 9] = [
-    ("Blue", ["#99C1F1", "#62A0EA", "#3584E4", "#1C71D8", "#1A5FB4"]),
-    ("Green", ["#8FF0A4", "#57E389", "#33D17A", "#2EC27E", "#26A269"]),
-    ("Yellow", ["#F9F06B", "#F8E45C", "#F6D32D", "#F5C211", "#E5A50A"]),
-    ("Orange", ["#FFBE6F", "#FFA348", "#FF7800", "#E66100", "#C64600"]),
-    ("Red", ["#F66151", "#ED333B", "#E01B24", "#C01C28", "#A51D2D"]),
-    ("Purple", ["#DC8ADD", "#C061CB", "#9141AC", "#813D9C", "#613583"]),
-    ("Brown", ["#CDAB8F", "#B5835A", "#986A44", "#865E3C", "#63452C"]),
-    ("Light", ["#FFFFFF", "#F6F5F4", "#DEDDDA", "#C0BFBC", "#9A9996"]),
-    ("Dark", ["#77767B", "#5E5C64", "#3D3846", "#241F31", "#000000"]),
-];
+/// El tamaño de cada muestra. GTK las hace de 48 × 32, y el menú no cabría en una ventana estrecha.
+const SWATCH: (i32, i32) = (28, 24);
 
 #[derive(Clone)]
 pub struct Palette {
@@ -54,7 +48,7 @@ impl Palette {
         };
         let theme = Rc::new(RefCell::new([gdk::RGBA::WHITE; 10]));
         let mut areas = Vec::new();
-        let row = gtk::Box::builder().homogeneous(true).build();
+        let row = gtk::Box::builder().homogeneous(true).css_classes(["posy-theme"]).build();
         for index in 0..theme.borrow().len() {
             let colors = theme.clone();
             let (button, area) = swatch(&name(index), move || colors.borrow()[index]);
@@ -62,40 +56,14 @@ impl Palette {
             row.append(&button);
             areas.push(area);
         }
-        let grid = gtk::Grid::builder().column_homogeneous(true).build();
-        for (col, (hue, colors)) in GNOME.into_iter().enumerate() {
-            for (line, color) in colors.into_iter().enumerate() {
-                let color = gdk::RGBA::parse(color).expect("la paleta está bien escrita");
-                let (button, _) = swatch(&format!("{} {}", text(hue), line + 1), move || color);
-                choose(&button, Color::Fixed(color));
-                grid.attach(&button, col as i32, line as i32, 1, 1);
-            }
-        }
-
         let clear = gtk::Button::builder().label(none).css_classes(["flat", "posy-row"]).build();
         choose(&clear, Color::None);
-        let other = gtk::Button::builder().label(text("Other Color…")).css_classes(["flat", "posy-row"]).build();
-        other.connect_clicked(move |button| {
-            let window = button.root().and_downcast::<gtk::Window>();
-            close(button);
-            let pick = pick.clone();
-            glib::spawn_future_local(async move {
-                let dialog = gtk::ColorDialog::builder().with_alpha(false).build();
-                if let Ok(color) = dialog.choose_rgba_future(window.as_ref(), None).await {
-                    pick(Color::Fixed(color));
-                }
-            });
-        });
-        let last = gtk::Box::builder().spacing(6).homogeneous(true).build();
-        last.append(&clear);
-        last.append(&other);
-        let caption = |label: &str| gtk::Label::builder().label(label).xalign(0.0).css_classes(["dim-label", "caption-heading", "posy-caption"]).build();
-        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).css_classes(["posy-palette"]).build();
-        root.append(&caption(text("Theme Colors")));
+        let caption = gtk::Label::builder().label(text("Theme Colors")).xalign(0.0).css_classes(["posy-title"]).build();
+        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-palette"]).build();
+        root.append(&standard(pick));
+        root.append(&caption);
         root.append(&row);
-        root.append(&caption(text("GNOME Colors")));
-        root.append(&grid);
-        root.append(&last);
+        root.append(&clear);
         Self { root, areas, theme }
     }
 
@@ -104,6 +72,105 @@ impl Palette {
         if self.theme.replace(*theme) != *theme {
             self.areas.iter().for_each(|area| area.queue_draw());
         }
+    }
+}
+
+/// El selector de GTK dentro del menú. GTK lo da por antiguo, pero no ofrece otro que se pueda
+/// incluir; Leaf usa el mismo.
+#[allow(deprecated)]
+fn standard(pick: Rc<dyn Fn(Color)>) -> gtk::ColorChooserWidget {
+    let chooser = gtk::ColorChooserWidget::builder().use_alpha(false).build();
+    // Al crearse también avisa de su color: solo cuenta lo que se elige con ratón o teclado.
+    let armed = Rc::new(Cell::new(false));
+    let again = {
+        let pick = pick.clone();
+        // Volver a elegir el color ya marcado no cambia nada para GTK, pero sí para el documento.
+        move |chooser: &gtk::ColorChooserWidget, swatch: Option<gtk::Widget>| {
+            // Bajo el puntero puede estar algo de dentro de la muestra.
+            let swatch = std::iter::successors(swatch, |widget| widget.parent()).find(is_swatch);
+            if swatch.is_some_and(|swatch| swatch.state_flags().contains(gtk::StateFlags::SELECTED)) {
+                let color = chooser.rgba();
+                close(chooser);
+                pick(Color::Fixed(color));
+            }
+        }
+    };
+    let click = gtk::GestureClick::new();
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(glib::clone!(
+        #[weak]
+        chooser,
+        #[strong]
+        armed,
+        #[strong]
+        again,
+        move |_, _, x, y| {
+            armed.set(true);
+            again(&chooser, chooser.pick(x, y, gtk::PickFlags::DEFAULT));
+        }
+    ));
+    chooser.add_controller(click);
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(glib::clone!(
+        #[weak]
+        chooser,
+        #[strong]
+        armed,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, _| {
+            armed.set(true);
+            if matches!(key, gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::space) {
+                again(&chooser, chooser.root().and_then(|root| root.focus()));
+            }
+            glib::Propagation::Proceed
+        }
+    ));
+    chooser.add_controller(keys);
+    let chosen = pick.clone();
+    chooser.connect_rgba_notify(move |chooser| {
+        if armed.get() && chooser.is_mapped() && !chooser.shows_editor() {
+            let color = chooser.rgba();
+            close(chooser);
+            chosen(Color::Fixed(color));
+        }
+    });
+    // «Personalizado» abre la ventana de color, en vez de un editor apretado en el menú.
+    chooser.connect_show_editor_notify(move |chooser| {
+        if !chooser.shows_editor() {
+            return;
+        }
+        chooser.set_show_editor(false);
+        let window = chooser.root().and_downcast::<gtk::Window>();
+        let initial = chooser.rgba();
+        close(chooser);
+        let pick = pick.clone();
+        glib::spawn_future_local(async move {
+            let dialog = gtk::ColorDialog::builder().with_alpha(false).build();
+            if let Ok(color) = dialog.choose_rgba_future(window.as_ref(), Some(&initial)).await {
+                pick(Color::Fixed(color));
+            }
+        });
+    });
+    // Las muestras a medida pueden aparecer después de crearlo.
+    chooser.connect_map(|chooser| shrink(chooser.upcast_ref()));
+    shrink(chooser.upcast_ref());
+    chooser
+}
+
+fn is_swatch(widget: &gtk::Widget) -> bool {
+    widget.type_().name() == "GtkColorSwatch"
+}
+
+fn shrink(widget: &gtk::Widget) {
+    if is_swatch(widget) {
+        widget.set_size_request(SWATCH.0, SWATCH.1);
+    }
+    let mut child = widget.first_child();
+    while let Some(widget) = child {
+        shrink(&widget);
+        child = widget.next_sibling();
     }
 }
 
@@ -128,7 +195,7 @@ fn swatch(name: &str, color: impl Fn() -> gdk::RGBA + 'static) -> (gtk::Button, 
     (button, area)
 }
 
-fn close(inside: &gtk::Button) {
+fn close(inside: &impl IsA<gtk::Widget>) {
     if let Some(popover) = inside.ancestor(gtk::Popover::static_type()).and_downcast::<gtk::Popover>() {
         popover.popdown();
     }

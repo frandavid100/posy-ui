@@ -108,9 +108,6 @@ fn plain(id: &'static str, icon: &'static str, label: &str) -> Tool {
 
 /// Los colores del tema de Office, o los de `TEMA`, separados por comas.
 fn palette(none: &str) -> gtk::Box {
-    if std::env::var("PALETA").is_ok_and(|v| v == "gtk") {
-        return gtk_palette(none);
-    }
     let palette = Palette::new(none, |color| match color {
         Color::Fixed(color) => println!("{color}"),
         color => println!("{color:?}"),
@@ -119,15 +116,6 @@ fn palette(none: &str) -> gtk::Box {
     let theme: Vec<_> = theme.split(',').map(|color| gtk::gdk::RGBA::parse(color).unwrap()).collect();
     palette.set_theme(&theme.try_into().unwrap());
     palette.root
-}
-
-/// La alternativa: el selector de GTK dentro del menú, como en Leaf.
-#[allow(deprecated)]
-fn gtk_palette(none: &str) -> gtk::Box {
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    content.append(&gtk::ColorChooserWidget::builder().use_alpha(false).build());
-    content.append(&gtk::Button::builder().label(none).css_classes(["flat", "posy-row"]).build());
-    content
 }
 
 fn colors(id: &'static str, name: &str) -> Tool {

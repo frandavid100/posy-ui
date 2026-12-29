@@ -10,6 +10,9 @@ popover.posy-menu > contents { padding: 6px; }
 /* El nombre de un interruptor, con el mismo gris que el resto de filas. */
 .posy-menu box.posy-row > label:disabled { opacity: 0.5; }
 button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-radius: 6px; }
+.posy-palette { padding: 2px 4px 0; }
+/* Las muestras empiezan donde las del selector de GTK. */
+.posy-palette .posy-theme { margin: 0 -4px; }
 .posy-palette .posy-row { padding: 6px 10px; min-height: 24px; font-weight: normal; border-radius: 6px; }
 .posy-bar { padding: 6px; }
 .posy-bar separator { margin: 6px 3px; }
