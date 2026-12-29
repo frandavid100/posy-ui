@@ -52,9 +52,24 @@ fn sidebar() {
     review(&sidebar, &root);
     reveal(&sidebar, &window);
     long(&sidebar, &window);
+    title(&sidebar);
 }
 
 /// Una lista larga se llena poco a poco, y lo que no cambia sigue siendo la misma tarjeta.
+/// El título se quita si los botones de la ventana van a la izquierda, como en Mac, y vuelve si no.
+fn title(sidebar: &Sidebar) {
+    let settings = gtk::Settings::default().unwrap();
+    let before = settings.gtk_decoration_layout();
+    let title = sidebar.header.title_widget().unwrap();
+    for (layout, shown) in [("close,minimize,maximize:", false), (":minimize,maximize,close", true), ("close:", false), ("menu:close", true)] {
+        settings.set_gtk_decoration_layout(Some(layout));
+        settle();
+        assert_eq!(title.is_mapped(), shown, "{layout}");
+    }
+    settings.set_gtk_decoration_layout(before.as_deref());
+    settle();
+}
+
 fn long(sidebar: &Sidebar, window: &adw::Window) {
     let finding = |i: usize| Finding { id: format!("n{i}"), title: format!("Aviso {i}"), actions: vec![("fix", "Fix".into())], ..Default::default() };
     let cards = || {

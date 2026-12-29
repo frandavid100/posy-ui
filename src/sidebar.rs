@@ -61,6 +61,12 @@ impl Sidebar {
         style::install();
         let title = gtk::Label::builder().css_classes(["title"]).ellipsize(gtk::pango::EllipsizeMode::End).build();
         let header = adw::HeaderBar::builder().title_widget(&title).build();
+        // Si los botones de la ventana van a este lado, como en Mac, el título no cabe con ellos y se
+        // quita: el contenido y las pestañas ya dicen qué se ve.
+        if let Some(settings) = gtk::Settings::default() {
+            let fits = |_: &glib::Binding, layout: Option<String>| Some(!layout.is_some_and(|layout| buttons_at_start(&layout)));
+            settings.bind_property("gtk-decoration-layout", &title, "visible").transform_to(fits).sync_create().build();
+        }
         let start = Start::new();
         let outline = Outline::new();
         let review = Review::new();
@@ -247,6 +253,11 @@ impl State {
             changed.iter().for_each(|run| run(view));
         }
     }
+}
+
+/// Si cerrar, minimizar o maximizar van al principio de la cabecera: antes de los dos puntos.
+fn buttons_at_start(layout: &str) -> bool {
+    layout.split(':').next().is_some_and(|start| start.split(',').any(|button| ["close", "minimize", "maximize"].contains(&button.trim())))
 }
 
 fn chooser(choice: &gtk::DropDown) -> gtk::Box {
