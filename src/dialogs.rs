@@ -1,4 +1,4 @@
-//! Las preguntas al cerrar y guardar, y los avisos cuando algo no sale bien.
+//! Las preguntas al cerrar y guardar, las contraseñas y los avisos cuando algo no sale bien.
 use adw::prelude::*;
 
 use crate::{
@@ -30,6 +30,28 @@ pub enum Losses {
     /// Guardar con otro nombre, sin tocar el original.
     Copy,
     Overwrite,
+}
+
+/// Qué hacer con la contraseña de un archivo.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Protection {
+    /// Dejarla como está.
+    Cancel,
+    /// Quitarla.
+    Remove,
+    /// Ponerla o cambiarla por esta.
+    Set(String),
+}
+
+/// No enseña la contraseña, para que no acabe en un registro.
+impl std::fmt::Debug for Protection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Cancel => "Cancel",
+            Self::Remove => "Remove",
+            Self::Set(_) => "Set(…)",
+        })
+    }
 }
 
 /// Lo más alto que puede ser una lista dentro de un diálogo; después se desplaza.
@@ -137,6 +159,65 @@ pub async fn ask_losses(parent: &impl IsA<gtk::Widget>, reason: &str, parts: &[S
         "overwrite" => Losses::Overwrite,
         _ => Losses::Cancel,
     }
+}
+
+/// Pide la contraseña de un archivo para abrirlo; `None` si se cancela. Con `wrong`, la anterior no
+/// era la buena.
+pub async fn ask_password(parent: &impl IsA<gtk::Widget>, name: &str, wrong: bool) -> Option<String> {
+    let body = if wrong { text("That is not the password of “{name}”. Try again.") } else { text("“{name}” is protected.") };
+    let dialog = adw::AlertDialog::new(Some(text("Password Required")), Some(&fill(body, &[("name", name)])));
+    dialog.add_responses(&[("cancel", text("Cancel")), ("open", text("Open"))]);
+    let password = password_entry(text("Password"));
+    dialog.set_extra_child(Some(&password));
+    dialog.set_focus(Some(&password));
+    (ask(&dialog, parent, "open").await == "open").then(|| password.text().into())
+}
+
+/// Pone una contraseña a un archivo, escrita dos veces; si ya tiene una (`protected`), también la
+/// quita. `note` es lo que la app quiera añadir, ya traducido, o nada.
+pub async fn ask_protection(parent: &impl IsA<gtk::Widget>, protected: bool, note: &str) -> Protection {
+    let body = text("The file is encrypted the next time it is saved. Without the password nobody can open it, not even you.");
+    let dialog = adw::AlertDialog::new(Some(text("Protect with a Password")), Some(format!("{body} {note}").trim_end()));
+    dialog.add_response("cancel", text("Cancel"));
+    if protected {
+        dialog.add_response("remove", text("Remove Password"));
+        dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
+    }
+    dialog.add_response("protect", text("Protect"));
+    dialog.set_response_enabled("protect", false);
+    let (first, second) = (password_entry(text("Password")), password_entry(text("Repeat Password")));
+    let fields = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    fields.append(&first);
+    fields.append(&second);
+    dialog.set_extra_child(Some(&fields));
+    dialog.set_focus(Some(&first));
+    for entry in [&first, &second] {
+        let (dialog, first, second) = (dialog.downgrade(), first.downgrade(), second.downgrade());
+        entry.connect_changed(move |_| {
+            let (Some(dialog), Some(first), Some(second)) = (dialog.upgrade(), first.upgrade(), second.upgrade()) else { return };
+            let same = first.text() == second.text();
+            dialog.set_response_enabled("protect", same && !first.text().is_empty());
+            let wrong = !same && !second.text().is_empty();
+            if wrong {
+                second.add_css_class("error")
+            } else {
+                second.remove_css_class("error")
+            }
+            let state = if wrong { gtk::AccessibleInvalidState::True } else { gtk::AccessibleInvalidState::False };
+            second.update_state(&[gtk::accessible::State::Invalid(state)]);
+        });
+    }
+    match ask(&dialog, parent, "protect").await.as_str() {
+        "protect" => Protection::Set(first.text().into()),
+        "remove" => Protection::Remove,
+        _ => Protection::Cancel,
+    }
+}
+
+fn password_entry(label: &str) -> gtk::PasswordEntry {
+    let entry = gtk::PasswordEntry::builder().show_peek_icon(true).activates_default(true).placeholder_text(label).build();
+    entry.update_property(&[gtk::accessible::Property::Label(label)]);
+    entry
 }
 
 /// Intro elige `best`, que va destacada; Escape cancela.

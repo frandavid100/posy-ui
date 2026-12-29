@@ -248,3 +248,33 @@ msgstr "Partes no compatibles"
 
 msgid "Password Protected"
 msgstr "Protegido con contraseña"
+
+msgid "That is not the password of “{name}”. Try again."
+msgstr "Esa no es la contraseña de «{name}». Inténtalo de nuevo."
+
+msgid "“{name}” is protected."
+msgstr "«{name}» está protegido."
+
+msgid "Password Required"
+msgstr "Hace falta la contraseña"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "The file is encrypted the next time it is saved. Without the password nobody can open it, not even you."
+msgstr "El archivo se cifra la próxima vez que se guarde. Sin la contraseña nadie puede abrirlo, tampoco tú."
+
+msgid "Protect with a Password"
+msgstr "Proteger con contraseña"
+
+msgid "Remove Password"
+msgstr "Quitar contraseña"
+
+msgid "Protect"
+msgstr "Proteger"
+
+msgid "Repeat Password"
+msgstr "Repite la contraseña"
