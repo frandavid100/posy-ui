@@ -84,6 +84,8 @@ fn toolbar() {
         assert_eq!(runs.get(), turn);
         assert_eq!(table_button.popover().as_ref(), Some(&table.popover));
         assert_eq!(more.popover().as_ref(), Some(&list));
+        // Sin superficie, GTK cierra la app si el puntero sigue en el menú que se acaba de cerrar.
+        assert!(table.popover.is_realized() && list.is_realized());
     }
 
     assert_eq!(closed.get(), 1, "pasar al menú de una herramienta no cuenta como cerrar");
