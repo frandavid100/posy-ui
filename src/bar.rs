@@ -447,6 +447,13 @@ impl Toolbar {
             glib::idle_add_local_once(move || {
                 more.set_popover(Some(&own));
                 owner.set_popover(Some(&menu));
+                // Al cambiar de botón, un menú pierde su superficie. Si el puntero no se ha movido,
+                // GTK todavía lo busca en el que se acaba de cerrar, y sin ella la app se cierra.
+                for menu in [&own, &menu] {
+                    if menu.root().is_some() {
+                        WidgetExt::realize(menu);
+                    }
+                }
             });
         })));
         self.more.popup();
