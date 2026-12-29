@@ -43,6 +43,17 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-reply, .posy-composer { padding: 4px; }
 .posy-compared { padding: 2px 10px 6px; }
 .posy-empty { padding: 24px 12px; }
+.posy-fields { padding: 6px 6px 0; }
+.posy-fields entry { padding-right: 38px; }
+.posy-fields entry:dir(rtl) { padding-right: 9px; padding-left: 38px; }
+.posy-fields box > entry { padding-right: 9px; }
+.posy-fields box > entry:dir(rtl) { padding-left: 9px; }
+.posy-options { margin: 0 3px; }
+.posy-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
+.posy-checks { padding: 8px; }
+.posy-group { padding: 8px 14px 2px; }
+button.posy-replace { min-width: 24px; min-height: 24px; padding: 0; }
+.posy-fields button.posy-replace { min-width: 32px; min-height: 32px; }
 ";
 
 /// Carga los estilos y los iconos la primera vez que se crea una pieza.

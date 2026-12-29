@@ -176,3 +176,39 @@ msgstr "Terminar la comparación"
 
 msgid "Compared with “{name}”"
 msgstr "Comparado con «{name}»"
+
+msgid "Search Options"
+msgstr "Opciones de búsqueda"
+
+msgid "Replace"
+msgstr "Reemplazar"
+
+msgid "Case Sensitive"
+msgstr "Distinguir mayúsculas"
+
+msgid "Search In"
+msgstr "Buscar en"
+
+msgid "Replace With"
+msgstr "Reemplazar por"
+
+msgid "Replace All Matches"
+msgstr "Reemplazar todos los resultados"
+
+msgid "Replace This Match"
+msgstr "Reemplazar esta coincidencia"
+
+msgid "Results"
+msgstr "Resultados"
+
+msgid "Every place where the text appears is listed here"
+msgstr "Aquí se ven todos los sitios donde aparece el texto"
+
+msgid "No Results Found"
+msgstr "No se han encontrado resultados"
+
+msgid "Try a different search"
+msgstr "Prueba con otra búsqueda"
+
+msgid "{count} results. The first {shown} are listed."
+msgstr "{count} resultados. Se ven los {shown} primeros."

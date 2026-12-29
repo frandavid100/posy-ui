@@ -8,6 +8,7 @@ use posy_ui::{
     Sidebar, View, icons,
     outline::Item,
     review::{Act, Finding, Kind, Reply},
+    search::{self, Hit, Search},
     start::{self, Card, Choice},
 };
 
@@ -24,23 +25,26 @@ fn build(app: &adw::Application) {
     let sidebar = Rc::new(Sidebar::new(if petal { "Diapositivas" } else { "Hojas" }));
     let names: [&str; 4] = if petal { ["Un jardín para las abejas", "Qué plantar", "Agua y refugio", "Calendario"] } else { ["Gastos", "Plantas", "Cosecha", "Riego"] };
 
+    // `BUSCA` es lo que se busca al abrir, y `REEMPLAZA`, el texto nuevo.
     let find = gtk::ToggleButton::builder().icon_name("edit-find-symbolic").tooltip_text("Buscar").build();
     sidebar.header.pack_start(&find);
     sidebar.header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").tooltip_text("Menú principal").build());
-    let field = gtk::SearchEntry::builder().placeholder_text("Buscar").valign(gtk::Align::Start).margin_start(12).margin_end(12).build();
-    sidebar.set_search(&field);
+    let search = searching(petal);
+    sidebar.set_search(&search.root);
     find.connect_toggled(glib::clone!(
         #[weak]
         sidebar,
         #[weak]
-        field,
+        search,
         move |find| {
             sidebar.set_searching(find.is_active());
             if find.is_active() {
-                field.grab_focus();
+                search.start(false);
             }
         }
     ));
+    let close = find.clone();
+    connect_search(&search, petal, move || close.set_active(false));
     sidebar.connect_view(move |view| {
         println!("vista {view:?}");
         find.set_active(view == View::Search);
@@ -95,7 +99,11 @@ fn build(app: &adw::Application) {
         }
         "estructura" => sidebar.show(View::Outline),
         "revision" => sidebar.show(View::Review),
-        "buscar" => sidebar.show(View::Search),
+        "buscar" => {
+            sidebar.show(View::Search);
+            search.entry.set_text(&std::env::var("BUSCA").unwrap_or_default());
+            search.start(std::env::var_os("REEMPLAZA").is_some());
+        }
         "comparar" => {
             fill_review(&sidebar, petal, true);
             sidebar.show(View::Review);
@@ -104,9 +112,91 @@ fn build(app: &adw::Application) {
     }
     // El panel dura lo que la ventana.
     window.connect_destroy(move |_| {
-        let _ = &sidebar;
+        let _ = (&sidebar, &search);
     });
     window.present();
+}
+
+fn searching(petal: bool) -> Rc<Search> {
+    Rc::new(if petal {
+        Search::new("Buscar en la presentación", "Palabras completas", &[])
+    } else {
+        Search::new("Buscar en el libro", "Celdas completas", &["Todo el libro", "Esta hoja", "Celdas seleccionadas"])
+    })
+}
+
+/// Busca en unos pocos textos: el nombre de la hoja o si está en las notas, el sitio y el texto.
+fn connect_search(search: &Rc<Search>, petal: bool, close: impl Fn() + 'static) {
+    let texts: &[(&str, &str, &str)] = if petal {
+        &[
+            ("", "1", "Un jardín para las abejas"),
+            ("", "1", "Flores de marzo a octubre en el jardín"),
+            ("", "2", "Cada jardín necesita plantas de la zona"),
+            ("notas", "2", "Preguntar quién tiene jardín o balcón"),
+            ("", "3", "Agua en un rincón del jardín"),
+            ("", "4", "Marzo: preparar el jardín"),
+            ("notas", "4", "Repartir el calendario"),
+        ]
+    } else {
+        &[
+            ("Gastos", "A5", "Abono de marzo"),
+            ("Gastos", "A9", "Abono para los tomates"),
+            ("Gastos", "C5", "Incluye el abono de abril"),
+            ("Plantas", "D3", "Tomate: abono cada 15 días"),
+            ("Plantas", "D7", "Sin abono"),
+            ("Riego", "B2", "Regar después del abono"),
+        ]
+    };
+    let texts = Rc::new(std::cell::RefCell::new(texts.iter().map(|(a, b, c)| (*a, *b, c.to_string())).collect::<Vec<_>>()));
+    // En qué texto está cada resultado.
+    let found = Rc::new(std::cell::RefCell::new(Vec::new()));
+    search.connect_find(glib::clone!(
+        #[weak]
+        search,
+        #[strong]
+        texts,
+        #[strong]
+        found,
+        move |query| {
+            let texts = texts.borrow();
+            let hits = texts.iter().enumerate().filter_map(|(i, (at, place, text))| {
+                let range = search::first(text, &query.text, query.match_case).filter(|r| !query.whole || petal || r.len() == text.len())?;
+                let hit = Hit {
+                    text: text.clone(),
+                    range,
+                    place: place.to_string(),
+                    place_name: if petal { format!("Diapositiva {place}") } else { format!("{at}, {place}") },
+                    icon: (*at == "notas").then(|| (icons::COMMENT, "Notas del orador".into())),
+                    group: if petal { String::new() } else { at.to_string() },
+                };
+                Some((i, hit))
+            });
+            let (places, hits): (Vec<_>, Vec<_>) = hits.unzip();
+            found.replace(places);
+            search.set(hits);
+        }
+    ));
+    let weak = Rc::downgrade(search);
+    search.connect_act(move |act| {
+        println!("{act:?}");
+        let Some(search) = weak.upgrade() else { return };
+        let query = search.query();
+        let change = |which: &[usize], with: &str| {
+            for i in which {
+                let text = &mut texts.borrow_mut()[*i].2;
+                if let Some(range) = search::first(text, &query.text, query.match_case) {
+                    text.replace_range(range, with);
+                }
+            }
+            search.refresh();
+        };
+        match act {
+            search::Act::Go(_) => {}
+            search::Act::Replace(i, with) => change(&[found.borrow()[i]], &with),
+            search::Act::ReplaceAll(with) => change(&found.borrow(), &with),
+            search::Act::Close => close(),
+        }
+    });
 }
 
 fn fill_start(sidebar: &Rc<Sidebar>, petal: bool) {

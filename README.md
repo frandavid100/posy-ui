@@ -203,6 +203,23 @@ cuál hay que ir. `outline.select` marca dónde está el usuario.
   con el nombre de la otra versión y añade las diferencias como hallazgos. En algo añadido, el botón
   debe decir «Quitar», no «Recuperar». `set_comparison_note` pone un aviso sobre cómo se compara.
 
+### Búsqueda
+
+```rust
+let search = Search::new(t!("Search the Workbook"), t!("Entire Cells"), &[t!("Workbook"), t!("Sheet")]);
+search.connect_find(|query| …); // busca con el motor y llama a search.set(hits)
+search.connect_act(|act| match act { … }); // ir, reemplazar uno o todos, y cerrar con Escape
+sidebar.set_search(&search.root);
+```
+
+- Ctrl+F y Ctrl+H: `sidebar.show(View::Search)` y después `search.start(replace)`.
+- `search.refresh()` va en cada cambio del documento, también después de reemplazar: solo busca si se
+  está viendo. Tras reemplazar uno, la pieza elige el siguiente y manda `Act::Go`.
+- `Hit::group` reúne los resultados bajo un título, como los de cada hoja. En Petal va vacío.
+- `search::first` busca el texto dentro de una celda, para resaltarlo.
+- Si el motor busca en los valores pero reemplaza en las fórmulas, como GridCraft, hay que buscar en
+  las fórmulas cuando `query.replacing` es cierto. Si no, cambiaría celdas que no están en la lista.
+
 ## Atajos de teclado
 
 ```rust
