@@ -70,8 +70,12 @@ let palette = Palette::new("Sin relleno", |color| match color {
 });
 menu.submenu("Color de celda").widget(&palette.root);
 palette.set_theme(&colors); // al abrir un documento o cambiar su tema
+palette.set_current(Some(Color::Fixed(rgba))); // al cambiar la selección o abrir el menú
 ```
 
+- `set_current` marca el color de la selección si está en el selector estándar. Los del tema y la
+  opción sin color no llevan marca todavía. Si no se llama, no se marca ninguno.
+- Sin opción sin color, `Palette::new(None, …)`.
 - Orden de los colores del tema: fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis.
 - En GridCraft, el índice se pasa tal cual en `theme`; en DeckCraft es el nombre: `bg1`, `tx1`,
   `bg2`, `tx2`, `accent1`…
