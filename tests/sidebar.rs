@@ -50,6 +50,35 @@ fn sidebar() {
     home(&sidebar, &root, &window);
     outline(&sidebar, &root);
     review(&sidebar, &root);
+    reveal(&sidebar, &window);
+}
+
+fn reveal(sidebar: &Sidebar, window: &adw::Window) {
+    let finding = |i: usize| Finding { id: format!("f{i}"), kind: i % 2, title: format!("Hallazgo {i}"), text: "Texto".into(), ..Default::default() };
+    let list: Vec<_> = (0..40).map(finding).collect();
+    let card = || gtk::prelude::GtkWindowExt::focus(window).and_then(|w| w.ancestor(gtk::Box::static_type())).map(|card| card.widget_name().to_string());
+    let top = |sidebar: &Sidebar| {
+        let scroll = sidebar.review.root.ancestor(gtk::ScrolledWindow::static_type()).unwrap();
+        let card = find(sidebar.review.root.upcast_ref(), &|w| w.focus_child().is_some() && w.has_css_class("posy-finding")).unwrap();
+        card.compute_bounds(&scroll).unwrap().y()
+    };
+    sidebar.review.set_filter(None);
+    sidebar.review.set(list.clone());
+    sidebar.set_searching(true);
+    settle();
+    assert!(sidebar.reveal("f20"));
+    settle();
+    assert_eq!((sidebar.view(), card().as_deref()), (View::Review, Some("f20")));
+    assert!(top(sidebar).abs() < 1.0, "la tarjeta queda arriba");
+    // El filtro cambia solo si la esconde, y la lista se rehace justo después.
+    sidebar.review.set_filter(Some(1));
+    settle();
+    assert!(sidebar.reveal("f21") && sidebar.reveal("f8"));
+    sidebar.review.set(list[2..].to_vec());
+    settle();
+    assert_eq!(card().as_deref(), Some("f8"));
+    assert!(top(sidebar).abs() < 1.0);
+    assert!(!sidebar.reveal("otro"));
 }
 
 fn frame(sidebar: &Sidebar, root: &gtk::Widget) {

@@ -228,6 +228,8 @@ cuál hay que ir. `outline.select` marca dónde está el usuario.
 `connect_act` dice qué se ha pulsado: ir al sitio, uno de sus botones o una respuesta.
 
 - Lo que se está escribiendo no se pierde cuando cambia la lista.
+- `sidebar.reveal(&id)` va a la tarjeta de un hallazgo y le da el foco, para cuando se pulsa su marca
+  en el documento. Si el panel está cerrado, la app lo abre antes.
 - Con `set_can_compare(true)` sale el botón de comparar. Al empezar, la app llama a `set_comparison`
   con el nombre de la otra versión y añade las diferencias como hallazgos. En algo añadido, el botón
   debe decir «Quitar», no «Recuperar». `set_comparison_note` pone un aviso sobre cómo se compara.

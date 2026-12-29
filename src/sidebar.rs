@@ -179,6 +179,14 @@ impl Sidebar {
         self.state.show(view);
     }
 
+    /// Abre Revisión en la tarjeta de ese hallazgo y le da el foco, como al pulsar un comentario en
+    /// el documento. Si el filtro la esconde, lo cambia. Devuelve `false` si no está en la lista.
+    pub fn reveal(&self, id: &str) -> bool {
+        // Primero la vista: al abrirse, la app puede llenar la lista.
+        self.state.show(View::Review);
+        self.review.reveal(id)
+    }
+
     /// Pone Inicio o lo quita. Al quitarlo vuelve lo que había antes, y no toca la búsqueda.
     pub fn set_starting(&self, on: bool) {
         self.state.starting.set(on);

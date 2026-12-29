@@ -89,6 +89,8 @@ struct State {
     /// La respuesta a medio escribir. Sobrevive a los cambios de la lista.
     draft: RefCell<Option<(String, gtk::TextBuffer)>>,
     filling: Cell<bool>,
+    /// La tarjeta a la que hay que ir en cuanto tenga sitio.
+    wanted: RefCell<Option<String>>,
     run: Run,
 }
 
@@ -135,6 +137,7 @@ impl Review {
             findings: RefCell::default(),
             draft: RefCell::default(),
             filling: Cell::default(),
+            wanted: RefCell::default(),
             run: RefCell::default(),
         });
         state.filter.connect_selected_notify(glib::clone!(
@@ -177,6 +180,45 @@ impl Review {
     /// Enseña solo un tipo, o todos con `None`.
     pub fn set_filter(&self, kind: Option<usize>) {
         self.state.filter.set_selected(kind.map_or(0, |k| k as u32 + 1));
+    }
+
+    /// Lleva la vista y el foco a una tarjeta. Devuelve si está en la lista.
+    pub(crate) fn reveal(&self, id: &str) -> bool {
+        let Some(kind) = self.state.findings.borrow().iter().find(|f| f.id == id).map(|f| f.kind) else { return false };
+        // Solo se cambia el filtro si la esconde.
+        if !matches!(self.state.filter.selected(), 0 | gtk::INVALID_LIST_POSITION) && self.state.filter.selected() != kind as u32 + 1 {
+            self.set_filter(Some(kind));
+        }
+        let waiting = self.state.wanted.replace(Some(id.into())).is_some();
+        if waiting {
+            return true;
+        }
+        let weak = Rc::downgrade(&self.state);
+        let placed = Cell::new(false);
+        // La lista se puede rehacer mientras tanto, y hasta el segundo paso los sitios son los de antes.
+        self.root.add_tick_callback(move |root, _| {
+            let Some(state) = weak.upgrade() else { return glib::ControlFlow::Break };
+            if !root.is_mapped() || !placed.replace(true) {
+                return glib::ControlFlow::Continue;
+            }
+            let id = state.wanted.borrow().clone().unwrap_or_default();
+            let card = std::iter::successors(state.cards.first_child(), |c| c.next_sibling()).find(|c| c.widget_name() == id);
+            let Some(card) = card else {
+                state.wanted.replace(None);
+                return glib::ControlFlow::Break;
+            };
+            if card.height() == 0 {
+                return glib::ControlFlow::Continue;
+            }
+            state.wanted.replace(None);
+            card.child_focus(gtk::DirectionType::TabForward);
+            let scroll = root.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>();
+            if let Some((scroll, place)) = scroll.zip(card.compute_bounds(root)) {
+                scroll.vadjustment().set_value(place.y().into());
+            }
+            glib::ControlFlow::Break
+        });
+        true
     }
 
     /// El nombre de la versión con la que se compara, o `None` si no se compara. Las diferencias
@@ -272,6 +314,7 @@ impl State {
 
     fn card(self: &Rc<Self>, finding: &Finding) -> gtk::Box {
         let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["posy-finding"]).build();
+        card.set_widget_name(&finding.id);
         if finding.resolved {
             card.add_css_class("resolved");
         }
