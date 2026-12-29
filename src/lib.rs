@@ -5,7 +5,11 @@ pub mod history;
 mod i18n;
 pub mod icons;
 pub mod menu;
+pub mod outline;
 pub mod palette;
+pub mod review;
+pub mod sidebar;
+pub mod start;
 mod style;
 pub mod zoom;
 
@@ -13,4 +17,5 @@ pub use bar::{Group, Placement, Tool, Toolbar};
 pub use history::{History, Room};
 pub use menu::{ElementMenu, Page};
 pub use palette::{Color, Palette};
+pub use sidebar::{Sidebar, View};
 pub use zoom::Zoom;

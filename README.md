@@ -155,9 +155,58 @@ Tool::menu("table", icons::TABLE, &table_menu)
 - Para compilar hace falta `glib-compile-resources`, que en Ubuntu viene con `libgtk-4-dev`.
 - El origen de cada uno está en `data/icons/SOURCES.md`.
 
+## Panel lateral
+
+El de Leaf: Inicio en una pestaña sin tocar, y abajo, fijas, Navegación y Revisión.
+
+```rust
+let sidebar = Sidebar::new("Hojas"); // el nombre de las miniaturas
+sidebar.header.pack_start(&search_button);
+sidebar.header.pack_end(&main_menu);
+sidebar.set_pages(&thumbnails);
+sidebar.set_add(&new_sheet_button);
+sidebar.set_search(&search);
+sidebar.connect_view(move |view| search_button.set_active(view == View::Search));
+split.set_sidebar(Some(&sidebar.root)); // de 240 px, como en Leaf
+```
+
+- El panel desplaza las miniaturas: la app le da la lista, sin `ScrolledWindow`.
+- La app guarda el `Sidebar` mientras exista la ventana o la pestaña.
+
+### Inicio
+
+```rust
+sidebar.start.set(start::Kind::Recovery, cards); // y start::Kind::Template
+sidebar.start.set_preview(start::Kind::Recovery, &id, &paintable); // cuando esté dibujada
+sidebar.start.connect_choice(|choice| match choice { … });
+sidebar.set_starting(true); // al abrir una pestaña; false al empezar a escribir
+```
+
+- La app guarda las copias, las lista y las abre. Si hay alguna, conviene abrir el panel aunque
+  estuviera escondido. Al recuperar o descartar una, hay que quitarla de las demás pestañas.
+- `Choice::Discard` llega ya confirmado.
+- `start::templates_folder` y `start::templates` buscan las plantillas del sistema. Una plantilla se
+  abre como documento nuevo, sin su ruta, para no escribir encima.
+
+### Estructura
+
+`outline.set_kinds` pone el filtro, `outline.set` las filas con su nivel, y `connect_activated` dice a
+cuál hay que ir. `outline.select` marca dónde está el usuario.
+
+### Revisión
+
+`review.set_kinds` y `review.set`, con una tarjeta (`Finding`) por comentario, error o corrección.
+`connect_act` dice qué se ha pulsado: ir al sitio, uno de sus botones o una respuesta.
+
+- Lo que se está escribiendo no se pierde cuando cambia la lista.
+- Con `set_can_compare(true)` sale el botón de comparar. Al empezar, la app llama a `set_comparison`
+  con el nombre de la otra versión y añade las diferencias como hallazgos. En algo añadido, el botón
+  debe decir «Quitar», no «Recuperar».
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.
 
 - `cargo run --example demo`: la barra y los menús de Stem, sin sus documentos; con `APP=petal`, los de Petal.
+- `cargo run --example panel`: el panel lateral; admite `APP=petal` y `VISTA=inicio`, `estructura`, `revision` o `comparar`.
 - `xvfb-run cargo test`

@@ -39,6 +39,31 @@ pub(crate) fn text(id: &'static str) -> &'static str {
         "Some Content Would Be Lost" if spanish => "Se perdería parte del contenido",
         "Save a copy to keep the original as it is." if spanish => "Guarda una copia para conservar el original tal como está.",
         "{action} ({count} steps)" if spanish => "{action} ({count} pasos)",
+        "Start" if spanish => "Inicio",
+        "Navigation" if spanish => "Navegación",
+        "Structure" if spanish => "Estructura",
+        "Review" if spanish => "Revisión",
+        "Search" if spanish => "Buscar",
+        "All" if spanish => "Todo",
+        "Open Templates Folder" if spanish => "Abrir carpeta de plantillas",
+        "Discard recovery of “{name}”" if spanish => "Descartar la recuperación de «{name}»",
+        "Discard Recovery?" if spanish => "¿Descartar la recuperación?",
+        "The recovery copy of “{name}” will be permanently deleted. This cannot be undone." if spanish => {
+            "La copia de recuperación de «{name}» se eliminará para siempre. No se puede deshacer."
+        }
+        "Filter Navigation" if spanish => "Filtrar la navegación",
+        "Nothing to Show" if spanish => "Nada que mostrar",
+        "The document has no elements of this type." if spanish => "El documento no tiene elementos de este tipo.",
+        "Expand “{name}”" if spanish => "Desplegar «{name}»",
+        "Collapse “{name}”" if spanish => "Plegar «{name}»",
+        "Review Filter" if spanish => "Filtro de revisión",
+        "Nothing to Review" if spanish => "Nada que revisar",
+        "Go to This Place" if spanish => "Ir a este sitio",
+        "Reply" if spanish => "Responder",
+        "Resolved" if spanish => "Resuelto",
+        "Compare with an Earlier Version…" if spanish => "Comparar con otra versión…",
+        "End Comparison" if spanish => "Terminar la comparación",
+        "Compared with “{name}”" if spanish => "Comparado con «{name}»",
         _ => id,
     }
 }

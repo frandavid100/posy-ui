@@ -1,0 +1,193 @@
+mod common;
+
+use std::{cell::RefCell, rc::Rc};
+
+use common::{button, find, settle};
+use gtk::prelude::*;
+use posy_ui::{
+    Sidebar, View,
+    outline::Item,
+    review::{Act, Finding, Kind},
+    start::{self, Card, Choice},
+};
+
+fn label(root: &gtk::Widget, text: &str) -> bool {
+    find(root, &|w| w.is_mapped() && w.downcast_ref::<gtk::Label>().is_some_and(|l| l.label() == text)).is_some()
+}
+
+fn tip(root: &impl IsA<gtk::Widget>, text: &str) -> gtk::Button {
+    find(root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::Button>() && w.tooltip_text().is_some_and(|t| t == text)).and_downcast().unwrap_or_else(|| panic!("falta «{text}»"))
+}
+
+fn dropdown(root: &impl IsA<gtk::Widget>, at: usize) -> gtk::DropDown {
+    let count = std::cell::Cell::new(0);
+    find(root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::DropDown>() && count.replace(count.get() + 1) == at).and_downcast().unwrap()
+}
+
+fn log<T: 'static>() -> (Rc<RefCell<Vec<T>>>, impl Fn(T) + 'static) {
+    let log = Rc::new(RefCell::new(vec![]));
+    let put = log.clone();
+    (log, move |value| put.borrow_mut().push(value))
+}
+
+#[test]
+fn sidebar() {
+    // Los textos, en inglés.
+    unsafe { std::env::set_var("LANGUAGE", "en") };
+    adw::init().unwrap();
+    let sidebar = Sidebar::new("Sheets");
+    let window = adw::Window::builder().default_width(240).default_height(700).content(&sidebar.root).build();
+    let root: gtk::Widget = sidebar.root.clone().upcast();
+    sidebar.set_pages(&gtk::Label::new(Some("miniaturas")));
+    sidebar.set_add(&gtk::Button::with_label("New Sheet"));
+    sidebar.set_search(&gtk::SearchEntry::new());
+    let (views, run) = log();
+    sidebar.connect_view(run);
+    window.present();
+    settle();
+    frame(&sidebar, &root);
+    assert_eq!(views.take(), [View::Start, View::Review, View::Start, View::Review, View::Search, View::Review, View::Pages, View::Outline, View::Search, View::Outline]);
+    home(&sidebar, &root, &window);
+    outline(&sidebar, &root);
+    review(&sidebar, &root);
+}
+
+fn frame(sidebar: &Sidebar, root: &gtk::Widget) {
+    assert!(label(root, "miniaturas") && label(root, "New Sheet"));
+    sidebar.set_starting(true);
+    settle();
+    assert!(label(root, "Open Templates Folder") && !label(root, "New Sheet"));
+    sidebar.show(View::Review);
+    sidebar.set_starting(true);
+    sidebar.set_starting(false);
+    assert_eq!(sidebar.view(), View::Review, "al salir de Inicio vuelve lo de antes");
+    sidebar.set_searching(true);
+    settle();
+    tip(root, "Review").emit_clicked();
+    assert_eq!(sidebar.view(), View::Review, "la pestaña puesta también cierra la búsqueda");
+    tip(root, "Navigation").emit_clicked();
+    settle();
+    dropdown(root, 0).set_selected(1);
+    settle();
+    assert_eq!(sidebar.view(), View::Outline);
+    sidebar.set_searching(true);
+    sidebar.set_searching(false);
+    assert_eq!(sidebar.view(), View::Outline);
+}
+
+fn home(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
+    use adw::prelude::*;
+    let (choices, run) = log();
+    sidebar.start.connect_choice(run);
+    let card = |id: &str, name: &str| Card { id: id.into(), name: name.into(), detail: None };
+    sidebar.start.set(start::Kind::Recovery, vec![card("7", "Notes")]);
+    sidebar.start.set(start::Kind::Template, vec![card("/t/a.xltx", "Budget")]);
+    sidebar.set_starting(true);
+    settle();
+    // Una miniatura grande no ensancha el panel.
+    let image = gtk::gdk::Paintable::new_empty(2000, 1000);
+    sidebar.start.set_preview(start::Kind::Template, "/t/a.xltx", &image);
+    settle();
+    assert!(root.measure(gtk::Orientation::Horizontal, -1).0 <= 240);
+    tip(root, "Notes").emit_clicked();
+    tip(root, "Budget").emit_clicked();
+    tip(root, "Open Templates Folder").emit_clicked();
+    assert_eq!(choices.take(), [Choice::Recover("7".into()), Choice::Template("/t/a.xltx".into()), Choice::TemplatesFolder]);
+    for (response, expected) in [("cancel", vec![]), ("discard", vec![Choice::Discard("7".into())])] {
+        tip(root, "Discard recovery of “Notes”").emit_clicked();
+        settle();
+        let dialog: adw::AlertDialog = window.visible_dialog().and_downcast().unwrap();
+        let text = dialog.response_label(response);
+        find(dialog.upcast_ref(), &|w| w.downcast_ref::<gtk::Button>().is_some_and(|b| b.is_mapped() && b.label().is_some_and(|l| l == text)))
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
+        settle();
+        assert_eq!(choices.take(), expected);
+    }
+}
+
+fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
+    let item = |id: &str, level, kind| Item { id: id.into(), label: id.into(), icon: None, level, kind };
+    sidebar.show(View::Outline);
+    settle();
+    assert!(label(root, "Nothing to Show"));
+    sidebar.outline.set_kinds(&["Tables", "Charts"]);
+    sidebar.outline.set(vec![item("One", 0, None), item("table", 1, Some(0)), item("chart", 1, Some(1)), item("Two", 0, None)]);
+    let (gone, run) = log();
+    sidebar.outline.connect_activated(move |id| run(id.to_string()));
+    settle();
+    let shown = |names: [bool; 4]| assert_eq!(["One", "table", "chart", "Two"].map(|name| label(root, name)), names);
+    shown([true; 4]);
+    tip(root, "Collapse “One”").emit_clicked();
+    settle();
+    shown([true, false, false, true]);
+    tip(root, "Expand “One”").emit_clicked();
+    dropdown(root, 1).set_selected(2);
+    settle();
+    shown([true, false, true, false]);
+    sidebar.outline.select(Some("chart"));
+    let list: gtk::ListBox = find(root, &|w| w.is::<gtk::ListBox>()).and_downcast().unwrap();
+    let row = list.selected_row().unwrap();
+    assert_eq!(row.index(), 1);
+    row.emit_activate();
+    list.emit_by_name::<()>("row-activated", &[&row]);
+    assert_eq!(gone.borrow().last().unwrap(), "chart");
+}
+
+fn review(sidebar: &Sidebar, root: &gtk::Widget) {
+    let kind = |name: &str, none: &str| Kind { name: name.into(), icon: "dialog-warning-symbolic", none: (none.into(), String::new()) };
+    sidebar.review.set_kinds(vec![kind("Comments", "No Comments"), kind("Errors", "No Errors")]);
+    sidebar.show(View::Review);
+    settle();
+    assert!(label(root, "Nothing to Review") && !label(root, "Compare with an Earlier Version…"));
+    let (acts, run) = log();
+    sidebar.review.connect_act(run);
+    sidebar.review.set_can_compare(true);
+    let comment = Finding { id: "c".into(), title: "Ana".into(), can_reply: true, actions: vec![("fix", "Fix".into())], ..Default::default() };
+    sidebar.review.set(vec![comment.clone()]);
+    settle();
+    tip(root, "Go to This Place").emit_clicked();
+    button(root, "Fix").unwrap().emit_clicked();
+    tip(root, "Compare with an Earlier Version…").emit_clicked();
+    sidebar.review.set_comparison(Some("old"));
+    settle();
+    assert!(label(root, "Compared with “old”"));
+    tip(root, "End Comparison").emit_clicked();
+    assert_eq!(acts.take(), [Act::Go("c".into()), Act::Do("c".into(), "fix"), Act::Compare, Act::EndComparison]);
+
+    button(root, "Reply").unwrap().emit_clicked();
+    settle();
+    let view = || find(root, &|w| w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>();
+    assert!(view().unwrap().has_focus());
+    view().unwrap().buffer().set_text(" Yes ");
+    // Llega otro hallazgo mientras se escribe.
+    sidebar.review.set(vec![Finding { id: "e".into(), kind: 1, title: "Error".into(), ..Default::default() }, comment.clone()]);
+    settle();
+    let buffer = view().expect("la respuesta a medias sigue ahí").buffer();
+    assert_eq!(buffer.text(&buffer.start_iter(), &buffer.end_iter(), true), " Yes ");
+    let send = find(root, &|w| w.has_css_class("suggested-action")).and_downcast::<gtk::Button>().unwrap();
+    assert!(send.is_sensitive());
+    send.emit_clicked();
+    assert_eq!(acts.take(), [Act::Reply("c".into(), "Yes".into())]);
+    settle();
+    assert!(view().is_none());
+
+    sidebar.review.set(vec![comment]);
+    sidebar.review.set_filter(Some(1));
+    settle();
+    assert!(label(root, "No Errors") && !label(root, "Ana"));
+}
+
+#[test]
+fn templates() {
+    let folder = std::env::temp_dir().join(format!("posy-plantillas-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("carpeta.xltx")).unwrap();
+    for (name, age) in [("b.xltx", 20), ("a.XLSX", 10), (".oculta.xltx", 0), ("~$a.xlsx", 0), ("nota.txt", 0)] {
+        let file = std::fs::File::create(folder.join(name)).unwrap();
+        file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(age)).unwrap();
+    }
+    let found = start::templates(&folder, &["xltx", "xlsx"]);
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(found, ["a.XLSX", "b.xltx"].map(|name| folder.join(name)));
+}
