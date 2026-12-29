@@ -153,6 +153,10 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.review.set_comparison(Some("old"));
     settle();
     assert!(label(root, "Compared with “old”"));
+    sidebar.review.set(vec![Finding { problem: "Locked cell".into(), ..comment.clone() }]);
+    settle();
+    assert!(label(root, "Locked cell") && button(root, "Fix").is_some());
+    sidebar.review.set(vec![comment.clone()]);
     sidebar.review.set_comparison_note(Some("By position"));
     assert!(label(root, "By position"));
     sidebar.review.set_comparison(None);

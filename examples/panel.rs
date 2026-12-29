@@ -1,5 +1,5 @@
 //! El panel lateral de Stem, sin sus documentos; con `APP=petal`, el de Petal.
-//! `VISTA` elige lo que se ve al abrir: inicio, hojas, estructura, revision, comparar o buscar.
+//! `VISTA` elige lo que se ve al abrir: inicio, hojas, estructura, revision, comparar, motivo o buscar.
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -104,7 +104,7 @@ fn build(app: &adw::Application) {
             search.entry.set_text(&std::env::var("BUSCA").unwrap_or_default());
             search.start(std::env::var_os("REEMPLAZA").is_some());
         }
-        "comparar" => {
+        "comparar" | "motivo" => {
             fill_review(&sidebar, petal, true);
             sidebar.show(View::Review);
         }
@@ -265,7 +265,12 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
     sidebar.review.set_can_compare(true);
     sidebar.review.set_comparison(comparing.then_some(if petal { "jardín-anterior.pptx" } else { "huerto-anterior.xlsx" }));
     if !petal {
-        sidebar.review.set_comparison_note(Some("Compara cada celda con la que está en su mismo sitio. Si has insertado filas o columnas, saldrán más diferencias."));
+        let partial = std::env::var("VISTA").is_ok_and(|v| v == "motivo");
+        sidebar.review.set_comparison_note(Some(if partial {
+            "Hay demasiadas diferencias: se ven las 2.000 primeras.\n\nNo se comparan formatos, comentarios, gráficos ni tablas dinámicas."
+        } else {
+            "Compara cada celda con la que está en su mismo sitio. Si has insertado filas o columnas, saldrán más diferencias."
+        }));
     }
     let place = |a: &str, b: &str| if petal { a.to_string() } else { b.to_string() };
     let comment = Finding {
@@ -289,10 +294,14 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
             actions: vec![("accept", back.into()), ("reject", "Conservar".into())],
             ..Default::default()
         };
-        vec![
+        let mut list = vec![
             change("d1", "Cambiado", &place("El título era «Plantar para abejas»", "Era 120 y ahora es 135"), place("Diapositiva 2", "Gastos, B4"), "Recuperar"),
             change("d2", "Añadido", &place("No estaba en la versión anterior", "La hoja no estaba en la versión anterior"), place("Diapositiva 4", "Riego"), "Quitar"),
-        ]
+        ];
+        if std::env::var("VISTA").is_ok_and(|v| v == "motivo") {
+            list[0].problem = place("No se puede recuperar: el diseño ya no existe", "No se puede recuperar: la celda está bloqueada");
+        }
+        list
     } else if petal {
         vec![
             comment,

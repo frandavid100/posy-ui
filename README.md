@@ -202,6 +202,8 @@ cuál hay que ir. `outline.select` marca dónde está el usuario.
 - Con `set_can_compare(true)` sale el botón de comparar. Al empezar, la app llama a `set_comparison`
   con el nombre de la otra versión y añade las diferencias como hallazgos. En algo añadido, el botón
   debe decir «Quitar», no «Recuperar». `set_comparison_note` pone un aviso sobre cómo se compara.
+  También sirve para decir que la lista no está completa o qué no se compara.
+- Si algo no se puede hacer, el motivo va en `Finding::problem` y la tarjeta se queda en la lista.
 
 ### Búsqueda
 

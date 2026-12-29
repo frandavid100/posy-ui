@@ -40,6 +40,8 @@ pub struct Finding {
     pub text: String,
     /// En gris: dónde está o qué se sugiere.
     pub detail: String,
+    /// Por qué no se ha podido hacer lo que se pidió, como recuperar una celda bloqueada.
+    pub problem: String,
     pub date: String,
     pub replies: Vec<Reply>,
     pub resolved: bool,
@@ -265,11 +267,18 @@ impl State {
                 body.append(&words(value, class.as_slice()));
             }
         }
+        if !finding.problem.is_empty() {
+            let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            line.append(&gtk::Image::builder().icon_name("dialog-warning-symbolic").valign(gtk::Align::Start).margin_top(2).build());
+            line.append(&words(&finding.problem, &[]));
+            line.add_css_class("warning");
+            body.append(&line);
+        }
         if finding.resolved {
             body.append(&words(text("Resolved"), &["dim-label"]));
         }
         let go = gtk::Button::builder().child(&body).tooltip_text(text("Go to This Place")).css_classes(["flat", "posy-go"]).build();
-        go.update_property(&[gtk::accessible::Property::Label(&[finding.title.as_str(), &finding.text, &finding.detail].join(". "))]);
+        go.update_property(&[gtk::accessible::Property::Label(&[finding.title.as_str(), &finding.text, &finding.detail, &finding.problem].join(". "))]);
         self.connect(&go, Act::Go(finding.id.clone()));
         card.append(&go);
         for reply in &finding.replies {
