@@ -58,6 +58,8 @@ pub enum Act {
     Go(String),
     /// Una de las claves de `actions` o `more`.
     Do(String, &'static str),
+    /// Una de las claves de `set_all`.
+    All(&'static str),
     Reply(String, String),
     /// Elegir una versión anterior para comparar.
     Compare,
@@ -80,6 +82,7 @@ struct State {
     compare: gtk::Button,
     compared: gtk::Label,
     note: gtk::Label,
+    all: gtk::Box,
     comparing: Cell<bool>,
     kinds: RefCell<Vec<Kind>>,
     findings: RefCell<Vec<Finding>>,
@@ -114,6 +117,9 @@ impl Review {
         root.append(&choices);
         root.append(&compared);
         root.append(&note);
+        // Uno encima de otro: en 240 px no caben los dos nombres.
+        let all = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-all"]).visible(false).build();
+        root.append(&all);
         root.append(&cards);
         root.append(&empty);
         let state = Rc::new(State {
@@ -123,6 +129,7 @@ impl Review {
             compare,
             compared,
             note,
+            all,
             comparing: Cell::default(),
             kinds: RefCell::default(),
             findings: RefCell::default(),
@@ -190,6 +197,23 @@ impl Review {
     pub fn set_comparison_note(&self, note: Option<&str>) {
         self.state.note.set_label(note.unwrap_or_default());
         self.state.note.set_visible(note.is_some() && self.state.comparing.get());
+    }
+
+    /// Botones para todas las diferencias a la vez, con su clave y su texto. Vacío, los quita.
+    pub fn set_all(&self, actions: &[(&'static str, &str)]) {
+        let focused = self.state.all.focus_child().is_some();
+        while let Some(old) = self.state.all.first_child() {
+            self.state.all.remove(&old);
+        }
+        for (key, name) in actions {
+            let button = gtk::Button::builder().label(*name).can_shrink(true).build();
+            self.state.connect(&button, Act::All(key));
+            self.state.all.append(&button);
+        }
+        self.state.all.set_visible(!actions.is_empty());
+        if focused {
+            self.state.filter.grab_focus();
+        }
     }
 
     /// Enseña el botón de comparar, en las apps que saben hacerlo.

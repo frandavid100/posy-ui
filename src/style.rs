@@ -41,6 +41,7 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-finding.resolved .posy-go, .posy-finding.resolved .posy-reply { opacity: 0.6; }
 .posy-go { padding: 4px; font-weight: normal; border-radius: 6px; }
 .posy-reply, .posy-composer { padding: 4px; }
+.posy-all { padding: 0 6px 8px; }
 .posy-compared { padding: 2px 10px 6px; }
 .posy-empty { padding: 24px 12px; }
 .posy-fields { padding: 6px 6px 0; }

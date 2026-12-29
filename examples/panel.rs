@@ -330,6 +330,7 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
             Finding { id: "e2".into(), kind: 1, title: "#¿NOMBRE?".into(), text: "No existe el nombre «Presupuest»".into(), detail: "Gastos, E2".into(), ..Default::default() },
         ]
     };
+    sidebar.review.set_all(if comparing { &[("accept", "Recuperar todo"), ("reject", "Conservar todo")] } else { &[] });
     sidebar.review.set(list.clone());
     let (weak, list) = (Rc::downgrade(sidebar), std::cell::RefCell::new(list));
     sidebar.review.connect_act(move |act| {
@@ -348,6 +349,12 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
                 }
             }
             Act::Do(id, "resolve") => findings.iter_mut().filter(|f| f.id == id).for_each(|f| f.resolved = true),
+            Act::All(_) => {
+                findings.retain(|f| !f.problem.is_empty());
+                if findings.is_empty() {
+                    sidebar.review.set_all(&[]);
+                }
+            }
             Act::Do(id, _) => findings.retain(|f| f.id != id),
         }
         sidebar.review.set(findings.clone());

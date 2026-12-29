@@ -204,6 +204,8 @@ cuál hay que ir. `outline.select` marca dónde está el usuario.
   debe decir «Quitar», no «Recuperar». `set_comparison_note` pone un aviso sobre cómo se compara.
   También sirve para decir que la lista no está completa o qué no se compara.
 - Si algo no se puede hacer, el motivo va en `Finding::problem` y la tarjeta se queda en la lista.
+- `set_all` pone los botones de recuperar o conservar todas las diferencias, que llegan como `Act::All`.
+  Cuando no quede ninguna, hay que quitarlos con una lista vacía.
 
 ### Búsqueda
 

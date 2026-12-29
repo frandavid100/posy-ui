@@ -150,6 +150,7 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     tip(root, "Go to This Place").emit_clicked();
     button(root, "Fix").unwrap().emit_clicked();
     tip(root, "Compare with an Earlier Version…").emit_clicked();
+    assert_eq!(acts.take(), [Act::Go("c".into()), Act::Do("c".into(), "fix"), Act::Compare]);
     sidebar.review.set_comparison(Some("old"));
     settle();
     assert!(label(root, "Compared with “old”"));
@@ -157,6 +158,12 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     settle();
     assert!(label(root, "Locked cell") && button(root, "Fix").is_some());
     sidebar.review.set(vec![comment.clone()]);
+    acts.take();
+    sidebar.review.set_all(&[("accept", "Restore All"), ("reject", "Keep All")]);
+    button(root, "Restore All").unwrap().emit_clicked();
+    assert_eq!(acts.take(), [Act::All("accept")]);
+    sidebar.review.set_all(&[]);
+    assert!(button(root, "Restore All").is_none());
     sidebar.review.set_comparison_note(Some("By position"));
     assert!(label(root, "By position"));
     sidebar.review.set_comparison(None);
@@ -164,7 +171,7 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.review.set_comparison(Some("old"));
     settle();
     tip(root, "End Comparison").emit_clicked();
-    assert_eq!(acts.take(), [Act::Go("c".into()), Act::Do("c".into(), "fix"), Act::Compare, Act::EndComparison]);
+    assert_eq!(acts.take(), [Act::EndComparison]);
 
     button(root, "Reply").unwrap().emit_clicked();
     settle();
