@@ -22,13 +22,14 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 .posy-menu .posy-heading { padding: 6px 10px; }
 ";
 
-/// Carga los estilos la primera vez que se crea una pieza.
+/// Carga los estilos y los iconos la primera vez que se crea una pieza.
 pub(crate) fn install() {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     let Some(display) = gtk::gdk::Display::default() else { return };
     if DONE.replace(true) {
         return;
     }
+    crate::icons::install();
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);
     gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);

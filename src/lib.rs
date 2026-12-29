@@ -3,6 +3,7 @@ pub mod bar;
 pub mod dialogs;
 pub mod history;
 mod i18n;
+pub mod icons;
 pub mod menu;
 pub mod palette;
 mod style;

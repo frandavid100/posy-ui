@@ -136,8 +136,23 @@ match dialogs::ask_save(&window, "gastos.xlsx").await {
 - `save_failed` ofrece guardar en otro sitio; `open_failed` solo avisa.
 - `ask_losses` avisa de lo que se perdería. La app dice por qué y, si lo sabe, qué partes. Si nunca
   sobrescribe el original, como Petal, no se ofrece «Guardar de todos modos».
+- Al descartar los cambios, la app borra también su copia de recuperación, si la tiene.
 - Al guardar bien no se avisa.
 - El botón de avisos que Leaf tiene en la cabecera no está aquí.
+
+## Iconos
+
+Un icono por concepto. Van dentro de la biblioteca: la app no tiene que instalarlos.
+
+```rust
+use posy_ui::icons;
+Tool::menu("table", icons::TABLE, &table_menu)
+```
+
+- Las piezas los cargan solas. Si la app usa uno antes de crear ninguna, `icons::install()`.
+- Los iconos de un concepto que solo tiene una app se quedan en ella.
+- Para compilar hace falta `glib-compile-resources`, que en Ubuntu viene con `libgtk-4-dev`.
+- El origen de cada uno está en `data/icons/SOURCES.md`.
 
 ## Probar
 
