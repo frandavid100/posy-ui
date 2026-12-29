@@ -98,6 +98,23 @@ history.set_room_at(&narrowest, Room::Menu); // en el menú del documento
 - Un `None` se junta con el paso que le sigue: así, lo escrito letra a letra sale en una sola fila.
 - Falta «Repetir la última acción», que Leaf ofrece en el botón de rehacer.
 
+## Zoom
+
+Una fila en el menú del documento, con un solo desplegable: los dos pasos, los ajustes de la app y
+los tantos por ciento.
+
+```rust
+let zoom = Zoom::new("win.zoom-out", "win.zoom-in", &[("Ajustar a la ventana", "win.zoom(0)")], |percent| format!("win.zoom({percent})"));
+first_section.append_item(&Zoom::item());
+let popover = gtk::PopoverMenu::from_model(Some(&menu));
+zoom.attach(&popover);
+zoom.set(88.0); // cuando cambia
+```
+
+- Las acciones se escriben con su valor: con uno decimal, `win.zoom(100.0)`.
+- − y + no cierran la lista; elegir una opción cierra la lista, pero no el menú.
+- La app desactiva `zoom-out` y `zoom-in` al llegar a sus límites.
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.

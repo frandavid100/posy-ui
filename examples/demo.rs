@@ -1,10 +1,13 @@
 //! La barra y los menús de Stem y Petal, sin sus documentos.
 //! `cargo run --example demo` enseña los de Stem; con `APP=petal`, los de Petal.
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use posy_ui::{Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar};
+use posy_ui::{Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom};
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("io.github.frandavid100.posy.demo").flags(gio::ApplicationFlags::NON_UNIQUE).build();
@@ -114,16 +117,49 @@ fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
         window.add_breakpoint(point);
     }
 
+    let (zoom, first) = (zoom(window), gio::Menu::new());
+    first.append_item(&Zoom::item());
     let menu = gio::Menu::new();
+    menu.append_section(None, &first);
     menu.append_section(None, &history.menu);
     let file = gio::Menu::new();
     file.append(Some("Guardar"), Some("win.insert"));
     file.append(Some("Imprimir…"), Some("win.insert"));
     menu.append_section(None, &file);
+    let popover = gtk::PopoverMenu::from_model(Some(&menu));
+    zoom.attach(&popover);
     let header = adw::HeaderBar::new();
     header.pack_start(&history.root);
-    header.pack_end(&gtk::MenuButton::builder().icon_name("view-more-symbolic").menu_model(&menu).tooltip_text("Menú del documento").build());
+    header.pack_end(&gtk::MenuButton::builder().icon_name("view-more-symbolic").popover(&popover).tooltip_text("Menú del documento").build());
     header
+}
+
+/// El zoom de Stem no se ajusta a nada; el de Petal, a la ventana.
+fn zoom(window: &adw::ApplicationWindow) -> Rc<Zoom> {
+    let petal = std::env::var("APP").is_ok_and(|v| v == "petal");
+    let fits: &[_] = if petal { &[("Ajustar a la ventana", "win.zoom(0)")] } else { &[] };
+    let zoom = Rc::new(Zoom::new("win.zoom-out", "win.zoom-in", fits, |percent| format!("win.zoom({percent})")));
+    let current = Rc::new(Cell::new(100));
+    let set = {
+        let (zoom, current) = (zoom.clone(), current.clone());
+        move |percent: i32| {
+            // Ajustado a la ventana, un valor cualquiera.
+            current.set(if percent == 0 { 88 } else { percent.clamp(25, 400) });
+            println!("zoom {}", current.get());
+            zoom.set(current.get().into());
+        }
+    };
+    let to = gio::SimpleAction::new("zoom", Some(glib::VariantTy::INT32));
+    let choose = set.clone();
+    to.connect_activate(move |_, percent| choose(percent.and_then(|p| p.get()).unwrap_or(100)));
+    window.add_action(&to);
+    for (name, by) in [("zoom-out", -10), ("zoom-in", 10)] {
+        let action = gio::SimpleAction::new(name, None);
+        let (set, current) = (set.clone(), current.clone());
+        action.connect_activate(move |_, _| set(current.get() + by));
+        window.add_action(&action);
+    }
+    zoom
 }
 
 /// Un menú con una sola opción, donde la app pondría el suyo.

@@ -5,8 +5,10 @@ mod i18n;
 pub mod menu;
 pub mod palette;
 mod style;
+pub mod zoom;
 
 pub use bar::{Group, Placement, Tool, Toolbar};
 pub use history::{History, Room};
 pub use menu::{ElementMenu, Page};
 pub use palette::{Color, Palette};
+pub use zoom::Zoom;
