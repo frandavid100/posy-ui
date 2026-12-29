@@ -7,7 +7,7 @@ use std::{
     rc::Rc,
 };
 
-use gtk::{glib, prelude::*};
+use gtk::{gdk, glib, prelude::*};
 
 use crate::{ElementMenu, i18n::text, style};
 
@@ -204,6 +204,16 @@ impl Toolbar {
                 bar.fill();
             }
         });
+        // El foco empieza en una fila: en un control, las flechas le cambiarían el valor.
+        bar.menu.connect_show(glib::clone!(
+            #[weak(rename_to = list)]
+            bar.list,
+            move |_| {
+                if let Some(row) = siblings(list.first_child()).find(|row| row.is::<gtk::Button>() && row.is_sensitive()) {
+                    row.grab_focus();
+                }
+            }
+        ));
         let weak = Rc::downgrade(&bar);
         bar.menu.connect_closed(move |_| {
             if let Some(bar) = weak.upgrade() {
@@ -370,6 +380,7 @@ impl Toolbar {
             tool.widget.set_visible(true);
             line.append(&tool.widget);
             line.add_css_class("posy-row");
+            line.add_controller(leave_with_arrows());
             self.inside.borrow_mut().push((tool.widget.clone(), home));
             return line.upcast();
         } else if tool.widget.downcast_ref::<gtk::ToggleButton>().is_some_and(|button| button.is_active()) {
@@ -420,4 +431,27 @@ impl Toolbar {
         })));
         self.more.popup();
     }
+}
+
+/// Dentro de ⋮, las flechas pasan de fila también desde un control, como un número.
+fn leave_with_arrows() -> gtk::EventControllerKey {
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(|keys, key, _, _| {
+        let Some(row) = keys.widget() else { return glib::Propagation::Proceed };
+        let moved = match key {
+            gdk::Key::Down | gdk::Key::KP_Down => siblings(row.next_sibling()).any(|row| row.child_focus(gtk::DirectionType::TabForward)),
+            gdk::Key::Up | gdk::Key::KP_Up => std::iter::successors(row.prev_sibling(), |row| row.prev_sibling()).any(|row| row.child_focus(gtk::DirectionType::TabForward)),
+            _ => return glib::Propagation::Proceed,
+        };
+        if !moved {
+            row.error_bell();
+        }
+        glib::Propagation::Stop
+    });
+    keys
+}
+
+fn siblings(first: Option<gtk::Widget>) -> impl Iterator<Item = gtk::Widget> {
+    std::iter::successors(first, |widget| widget.next_sibling())
 }

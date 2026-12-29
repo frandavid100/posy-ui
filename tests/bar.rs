@@ -55,6 +55,8 @@ fn toolbar() {
     more.popup();
     settle();
     assert!(size.is_mapped(), "un control se usa dentro de ⋮");
+    assert!(!size.has_focus() && size.focus_child().is_none(), "el foco empieza en una fila, no en un control");
+    assert!(button(&list, "Tabla").unwrap().has_focus());
     assert!(button(&list, "Estilo").is_none());
     button(&list, "Nota").unwrap().emit_clicked();
     settle();
