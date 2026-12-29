@@ -115,6 +115,10 @@ impl ElementMenu {
         Self { popover, title: title.into(), stack, home, insert }
     }
 
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     /// El botón de la barra que abre este menú hacia arriba.
     pub fn button(&self, icon: &str) -> gtk::MenuButton {
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);

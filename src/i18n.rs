@@ -4,6 +4,7 @@ pub(crate) fn text(id: &'static str) -> &'static str {
     let spanish = gtk::glib::language_names().first().is_some_and(|name| name.starts_with("es"));
     match id {
         "Back" if spanish => "Atrás",
+        "More Options" if spanish => "Más opciones",
         _ => id,
     }
 }

@@ -30,9 +30,35 @@ bar.append(&menu.button("stem-table-symbolic"));
 - Los textos los pone la app, ya traducidos.
 - Escape sale primero del submenú y después del menú.
 
+## Barra inferior
+
+Cada herramienta está siempre en la barra, en la barra si hay sitio, o solo en «Más opciones» (⋮).
+
+```rust
+let bar = Toolbar::new(
+    vec![
+        Group::new("Texto", vec![Tool::toggle("bold", "format-text-bold-symbolic", "Negrita", "win.bold").placed(Placement::Always)]),
+        Group::new("Elementos", vec![
+            Tool::menu("table", "stem-table-symbolic", &table_menu).of("table"),
+            Tool::new("table-style", "stem-table-style-symbolic", "Estilo de tabla", &style).only_of("table"),
+            Tool::button("note", "stem-note-symbolic", "Nota…", "win.note").placed(Placement::More),
+        ]),
+    ],
+    None,
+);
+view.add_bottom_bar(&bar.root);
+bar.follow(Some("table")); // al cambiar la selección
+```
+
+- `of` pone la herramienta delante cuando se selecciona su elemento; `only_of` la enseña solo entonces.
+- El segundo argumento de `Toolbar::new` va a la derecha, como el resumen de la selección de Stem.
+- `set_placement` cambia el sitio de una herramienta. Falta la ventana para que lo elija el usuario.
+- La app guarda el `Toolbar` mientras exista la ventana.
+- Las herramientas en «Más opciones» necesitan icono y nombre.
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.
 
-- `cargo run --example menus`: los menús de Stem y Petal, sin sus documentos.
+- `cargo run --example demo`: la barra y los menús de Stem, sin sus documentos; con `APP=petal`, los de Petal.
 - `xvfb-run cargo test`

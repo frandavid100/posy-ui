@@ -2,30 +2,14 @@
 use std::{cell::Cell, rc::Rc};
 
 use adw::prelude::*;
-use gtk::{gio, glib};
+use common::{find, settle};
+use gtk::gio;
 use posy_ui::ElementMenu;
 
-fn settle() {
-    let done = Rc::new(Cell::new(false));
-    let end = done.clone();
-    glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || end.set(true));
-    while !done.get() {
-        glib::MainContext::default().iteration(true);
-    }
-}
+mod common;
 
-fn find(root: &gtk::Widget, test: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
-    if test(root) {
-        return Some(root.clone());
-    }
-    std::iter::successors(root.first_child(), |w| w.next_sibling()).find_map(|w| find(&w, test))
-}
-
-/// La fila cuyo primer texto es `text`.
 fn button(menu: &ElementMenu, text: &str) -> gtk::Button {
-    let label = |w: &gtk::Widget| w.downcast_ref::<gtk::Label>().is_some_and(|l| l.label() == text);
-    let row = |w: &gtk::Widget| w.is::<gtk::Button>() && find(w, &label).is_some();
-    find(menu.popover.upcast_ref(), &row).and_downcast().unwrap_or_else(|| panic!("no está «{text}»"))
+    common::button(&menu.popover, text).unwrap_or_else(|| panic!("no está «{text}»"))
 }
 
 #[test]

@@ -1,0 +1,257 @@
+//! La barra y los menús de Stem y Petal, sin sus documentos.
+//! `cargo run --example demo` enseña los de Stem; con `APP=petal`, los de Petal.
+use adw::prelude::*;
+use gtk::{gio, glib};
+use posy_ui::{ElementMenu, Group, Placement, Tool, Toolbar};
+
+fn main() -> glib::ExitCode {
+    let app = adw::Application::builder().application_id("io.github.frandavid100.posy.demo").flags(gio::ApplicationFlags::NON_UNIQUE).build();
+    app.connect_activate(build);
+    app.run()
+}
+
+fn build(app: &adw::Application) {
+    gtk::IconTheme::for_display(&gtk::gdk::Display::default().unwrap()).add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/icons"));
+    let size = |name: &str, default| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    let petal = std::env::var("APP").is_ok_and(|v| v == "petal");
+    let title = if petal { "Petal, de prueba" } else { "Stem, de prueba" };
+    let window = adw::ApplicationWindow::builder().application(app).title(title).default_width(size("ANCHO", 900)).default_height(size("ALTO", 620)).build();
+
+    let table = action(
+        &window,
+        &[
+            "table-row-above",
+            "table-row-below",
+            "table-column-left",
+            "table-column-right",
+            "table-row-delete",
+            "table-column-delete",
+            "table-style",
+            "table-convert",
+            "cells-merge",
+            "cells-split",
+            "cell-color",
+        ],
+        &["table-header", "table-total", "table-banded"],
+    );
+    let image = action(&window, &["image-position", "image-delete"], &[]);
+    let chart = action(&window, &["chart-type", "chart-elements", "chart-swap", "chart-delete"], &[]);
+    let shape = action(&window, &["shape-fill", "shape-outline", "shape-delete"], &[]);
+    let edit = action(&window, &["insert", "note", "link"], &["bold", "italic", "underline", "textbox"]);
+    edit.iter().for_each(|a| a.set_enabled(true));
+
+    let bar = if petal { petal_bar() } else { stem_bar() };
+
+    let middle = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).halign(gtk::Align::Center).valign(gtk::Align::Start).margin_top(24).build();
+    let first = gtk::CheckButton::with_label("Nada seleccionado");
+    first.set_active(true);
+    middle.append(&first);
+    let other = if petal { ("Una forma", "shape", shape) } else { ("Un gráfico", "chart", chart) };
+    for (label, subject, actions) in [("Una tabla", "table", table), ("Una imagen", "image", image), other] {
+        actions.iter().for_each(|a| a.set_enabled(false));
+        let check = gtk::CheckButton::builder().label(label).group(&first).build();
+        let bar = bar.clone();
+        check.connect_toggled(move |c| {
+            actions.iter().for_each(|a| a.set_enabled(c.is_active()));
+            bar.follow(c.is_active().then_some(subject));
+        });
+        check.set_active(std::env::var("SELECCION").is_ok_and(|v| v == subject));
+        middle.append(&check);
+    }
+
+    let view = adw::ToolbarView::builder().content(&middle).bottom_bar_style(adw::ToolbarStyle::RaisedBorder).build();
+    view.add_top_bar(&adw::HeaderBar::new());
+    view.add_bottom_bar(&bar.root);
+    window.set_content(Some(&view));
+    window.set_size_request(300, 200);
+    window.present();
+}
+
+/// Un menú con una sola opción, donde la app pondría el suyo.
+fn sample(title: &str, icon: &str) -> gtk::MenuButton {
+    let menu = ElementMenu::new(title);
+    menu.home().command("De muestra", "win.insert");
+    menu.button(icon)
+}
+
+/// El primer botón lleva fondo.
+fn first(id: &'static str, name: &str, text: &str) -> Tool {
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    line.append(&gtk::Label::builder().label(text).width_chars(10).build());
+    line.append(&gtk::Image::from_icon_name("pan-up-symbolic"));
+    let button = sample(name, "");
+    button.set_child(Some(&line));
+    button.remove_css_class("flat");
+    Tool::new(id, "", name, &button).placed(Placement::Always)
+}
+
+fn text_group(first: Tool) -> Group {
+    let always = |id, icon, label: &str, action: &str| Tool::toggle(id, icon, label, action).placed(Placement::Always);
+    let size = gtk::SpinButton::with_range(1.0, 409.0, 1.0);
+    size.set_value(11.0);
+    Group::new(
+        "Texto",
+        vec![
+            first,
+            always("bold", "format-text-bold-symbolic", "Negrita", "win.bold"),
+            always("italic", "format-text-italic-symbolic", "Cursiva", "win.italic"),
+            always("underline", "format-text-underline-symbolic", "Subrayado", "win.underline"),
+            Tool::new("size", "font-x-generic-symbolic", "Tamaño de letra", &size),
+            Tool::new("text", "stem-text-color-symbolic", "Texto", &sample("Texto", "stem-text-color-symbolic")),
+        ],
+    )
+}
+
+fn plain(id: &'static str, icon: &'static str, label: &str) -> Tool {
+    Tool::new(id, icon, label, &sample(label, icon))
+}
+
+fn stem_bar() -> std::rc::Rc<Toolbar> {
+    let summary = gtk::MenuButton::builder().child(&gtk::Label::new(Some("Suma: 265"))).direction(gtk::ArrowType::Up).css_classes(["flat"]).width_request(110).build();
+    let menu = ElementMenu::new("Resumen de la selección");
+    menu.home().command("Promedio: 88,33", "win.insert");
+    summary.set_popover(Some(&menu.popover));
+    Toolbar::new(
+        vec![
+            text_group(first("format", "Formato de número", "General")),
+            Group::new(
+                "Celdas",
+                vec![
+                    plain("fill", "stem-fill-symbolic", "Color de relleno"),
+                    plain("borders", "stem-borders-symbolic", "Bordes"),
+                    plain("align", "format-justify-left-symbolic", "Alineación"),
+                    plain("functions", "stem-sum-symbolic", "Funciones"),
+                ],
+            ),
+            Group::new(
+                "Elementos",
+                vec![
+                    Tool::menu("table", "stem-table-symbolic", &stem_table()).of("table"),
+                    plain("table-style", "stem-table-style-symbolic", "Estilo de tabla").only_of("table"),
+                    Tool::toggle("table-total", "stem-table-total-symbolic", "Fila de totales", "win.table-total").only_of("table"),
+                    Tool::menu("chart", "stem-chart-symbolic", &chart_menu()).of("chart"),
+                    plain("chart-type", "stem-chart-type-symbolic", "Tipo de gráfico").only_of("chart"),
+                    Tool::button("chart-swap", "stem-swap-symbolic", "Intercambiar filas y columnas", "win.chart-swap").only_of("chart"),
+                    Tool::menu("image", "insert-image-symbolic", &image_menu()).of("image"),
+                    Tool::button("image-delete", "user-trash-symbolic", "Eliminar imagen", "win.image-delete").only_of("image"),
+                    Tool::button("note", "stem-note-symbolic", "Nota…", "win.note").placed(Placement::More),
+                    Tool::button("link", "stem-link-symbolic", "Enlace…", "win.link").placed(Placement::More),
+                ],
+            ),
+        ],
+        Some(Tool::new("summary", "", "Resumen de la selección", &summary)),
+    )
+}
+
+fn petal_bar() -> std::rc::Rc<Toolbar> {
+    Toolbar::new(
+        vec![
+            text_group(first("slide", "Diapositiva", "Diapositiva")),
+            Group::new("Párrafo", vec![plain("align", "format-justify-left-symbolic", "Alineación"), plain("list", "view-list-bullet-symbolic", "Listas")]),
+            Group::new(
+                "Elementos",
+                vec![
+                    Tool::toggle("textbox", "petal-textbox-symbolic", "Cuadro de texto", "win.textbox"),
+                    Tool::menu("image", "insert-image-symbolic", &image_menu()).of("image"),
+                    Tool::button("image-delete", "user-trash-symbolic", "Eliminar imagen", "win.image-delete").only_of("image"),
+                    Tool::menu("shape", "petal-shapes-symbolic", &shape_menu()).of("shape"),
+                    plain("shape-fill", "stem-fill-symbolic", "Relleno").only_of("shape"),
+                    Tool::menu("table", "petal-table-symbolic", &petal_table()).of("table"),
+                    plain("cell-color", "stem-fill-symbolic", "Color de celda").only_of("table"),
+                    Tool::button("cells-merge", "stem-merge-symbolic", "Combinar celdas", "win.cells-merge").only_of("table"),
+                    plain("arrange", "petal-arrange-symbolic", "Organizar"),
+                ],
+            ),
+        ],
+        None,
+    )
+}
+
+fn chart_menu() -> ElementMenu {
+    let menu = ElementMenu::new("Gráfico");
+    menu.submenu("Tipo").command("Columnas", "win.chart-type");
+    menu.submenu("Elementos").command("Leyenda", "win.chart-elements");
+    menu.home().command("Intercambiar filas y columnas", "win.chart-swap");
+    menu.home().command("Eliminar gráfico", "win.chart-delete");
+    menu.insert().command("Insertar gráfico", "win.insert");
+    menu
+}
+
+/// Acciones que solo escriben su nombre; las segundas guardan si están puestas.
+fn action(window: &adw::ApplicationWindow, plain: &[&'static str], switches: &[&'static str]) -> Vec<gio::SimpleAction> {
+    let plain = plain.iter().map(|name| gio::SimpleAction::new(name, None));
+    let switches =
+        switches.iter().map(|name| gio::SimpleAction::new_stateful(name, None, &(*name == "table-header" && std::env::var("SELECCION").is_ok_and(|v| v == "table")).to_variant()));
+    let all: Vec<_> = plain.chain(switches).collect();
+    for action in &all {
+        action.connect_activate(|action, _| {
+            if let Some(on) = action.state().and_then(|s| s.get::<bool>()) {
+                action.set_state(&(!on).to_variant());
+            }
+            println!("{}", action.name());
+        });
+        window.add_action(action);
+    }
+    all
+}
+
+fn stem_table() -> ElementMenu {
+    let menu = ElementMenu::new("Tabla");
+    menu.submenu("Estilo").command("Sin estilo", "win.table-style");
+    let rows = menu.submenu("Filas y columnas");
+    rows.switch("Fila de encabezado", "win.table-header");
+    rows.switch("Fila de totales", "win.table-total");
+    rows.switch("Filas con bandas", "win.table-banded");
+    menu.home().command("Convertir en celdas normales", "win.table-convert");
+    menu.insert().command("Insertar tabla", "win.insert");
+    menu
+}
+
+fn petal_table() -> ElementMenu {
+    let menu = ElementMenu::new("Tabla");
+    let rows = menu.submenu("Filas y columnas");
+    rows.command("Insertar fila encima", "win.table-row-above");
+    rows.command("Insertar fila debajo", "win.table-row-below");
+    rows.command("Insertar columna a la izquierda", "win.table-column-left");
+    rows.command("Insertar columna a la derecha", "win.table-column-right");
+    rows.command("Eliminar fila", "win.table-row-delete");
+    rows.command("Eliminar columna", "win.table-column-delete");
+    menu.submenu("Color de celda").command("Sin relleno", "win.cell-color");
+    menu.home().switch("Fila de encabezado", "win.table-header");
+    menu.home().switch("Filas alternas", "win.table-banded");
+    menu.home().command("Combinar celdas", "win.cells-merge");
+    menu.home().command("Dividir celda", "win.cells-split");
+    menu.insert().heading("Insertar tabla");
+    let grid = gtk::Grid::builder().halign(gtk::Align::Center).row_spacing(3).column_spacing(3).margin_bottom(6).build();
+    for i in 0..35 {
+        let cell = gtk::Button::builder().width_request(24).height_request(18).action_name("win.insert").tooltip_text(format!("{} × {}", i % 7 + 1, i / 7 + 1)).build();
+        cell.add_css_class("size-cell");
+        grid.attach(&cell, i % 7, i / 7, 1, 1);
+    }
+    let css = gtk::CssProvider::new();
+    css.load_from_string("button.size-cell { padding: 0; min-width: 0; min-height: 0; border-radius: 5px; }");
+    gtk::style_context_add_provider_for_display(&grid.display(), &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    menu.insert().widget(&grid);
+    menu
+}
+
+fn image_menu() -> ElementMenu {
+    let menu = ElementMenu::new("Imagen");
+    let position = menu.submenu("Posición");
+    position.command("Mover y cambiar de tamaño con las celdas", "win.image-position");
+    position.command("Mover con las celdas", "win.image-position");
+    position.command("Fija", "win.image-position");
+    menu.home().command("Eliminar imagen", "win.image-delete");
+    menu.insert().command("Insertar imagen…", "win.insert");
+    menu
+}
+
+fn shape_menu() -> ElementMenu {
+    let menu = ElementMenu::new("Forma");
+    menu.submenu("Relleno").command("Sin relleno", "win.shape-fill");
+    menu.submenu("Contorno").command("Sin contorno", "win.shape-outline");
+    menu.home().command("Eliminar forma", "win.shape-delete");
+    menu.insert().command("Insertar rectángulo", "win.insert");
+    menu.insert().command("Insertar elipse", "win.insert");
+    menu
+}

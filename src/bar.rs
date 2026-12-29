@@ -1,0 +1,423 @@
+//! La barra inferior: qué herramientas se ven siempre, cuáles si hay sitio y cuáles esperan en ⋮.
+//!
+//! La app da sus herramientas por grupos y dice qué hay seleccionado; la barra las coloca. Al
+//! seleccionar una tabla o una imagen, sus herramientas pasan delante.
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use gtk::{glib, prelude::*};
+
+use crate::{ElementMenu, i18n::text, style};
+
+/// Dónde está una herramienta. Lo elige la app, o quien la usa con `Toolbar::set_placement`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Placement {
+    /// Siempre en la barra. Si no cabe, la barra se desplaza.
+    Always,
+    /// En la barra mientras haya sitio; si no, en «Más opciones».
+    IfRoom,
+    /// Solo en «Más opciones».
+    More,
+}
+
+pub struct Tool {
+    id: &'static str,
+    icon: &'static str,
+    label: String,
+    widget: gtk::Widget,
+    placement: Cell<Placement>,
+    subject: Option<&'static str>,
+    only: bool,
+}
+
+impl Tool {
+    /// Cualquier control. En «Más opciones», un botón se ve como una fila, uno con menú lo abre, y
+    /// cualquier otro (un tamaño, una lista) aparece entero junto a su nombre.
+    pub fn new(id: &'static str, icon: &'static str, label: &str, widget: &impl IsA<gtk::Widget>) -> Self {
+        let widget = widget.clone().upcast::<gtk::Widget>();
+        if widget.tooltip_text().is_none() {
+            widget.set_tooltip_text(Some(label));
+        }
+        widget.update_property(&[gtk::accessible::Property::Label(label)]);
+        Self { id, icon, label: label.into(), widget, placement: Cell::new(Placement::IfRoom), subject: None, only: false }
+    }
+
+    /// Un botón que ejecuta una acción.
+    pub fn button(id: &'static str, icon: &'static str, label: &str, action: &str) -> Self {
+        let button = gtk::Button::builder().icon_name(icon).css_classes(["flat"]).build();
+        button.set_action_name(Some(action));
+        Self::new(id, icon, label, &button)
+    }
+
+    /// Un botón que se queda puesto, con una acción de estado booleano.
+    pub fn toggle(id: &'static str, icon: &'static str, label: &str, action: &str) -> Self {
+        let button = gtk::ToggleButton::builder().icon_name(icon).css_classes(["flat"]).build();
+        button.set_action_name(Some(action));
+        Self::new(id, icon, label, &button)
+    }
+
+    /// El menú de un elemento, con su título como nombre.
+    pub fn menu(id: &'static str, icon: &'static str, menu: &ElementMenu) -> Self {
+        Self::new(id, icon, menu.title(), &menu.button(icon))
+    }
+
+    pub fn placed(self, placement: Placement) -> Self {
+        self.placement.set(placement);
+        self
+    }
+
+    /// Pasa delante cuando está seleccionado este elemento.
+    pub fn of(mut self, subject: &'static str) -> Self {
+        self.subject = Some(subject);
+        self
+    }
+
+    /// Solo existe mientras está seleccionado su elemento.
+    pub fn only_of(mut self, subject: &'static str) -> Self {
+        self.only = true;
+        self.of(subject)
+    }
+}
+
+/// Herramientas que van juntas, separadas del resto por una línea. El título se ve en ⋮.
+pub struct Group {
+    title: String,
+    tools: Vec<Tool>,
+    content: gtk::Box,
+    separator: gtk::Separator,
+}
+
+impl Group {
+    pub fn new(title: &str, tools: Vec<Tool>) -> Self {
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
+        tools.iter().for_each(|tool| content.append(&tool.widget));
+        Self { title: title.into(), tools, content, separator: gtk::Separator::new(gtk::Orientation::Vertical) }
+    }
+}
+
+const GAP: i32 = 3;
+/// Los márgenes de la barra, a los dos lados.
+const PADDING: i32 = 12;
+/// Ancho mínimo de «Más opciones».
+const WIDTH: i32 = 240;
+/// Lo que ocupan fuera de ⋮ la barra, la flecha y un margen.
+const AROUND: i32 = 80;
+
+/// La app la guarda mientras exista su ventana.
+pub struct Toolbar {
+    pub root: gtk::Widget,
+    groups: Vec<Group>,
+    /// Lo que va a la derecha, como el resumen de la selección de Stem.
+    end: Option<Tool>,
+    end_wanted: Cell<bool>,
+    more: gtk::MenuButton,
+    menu: gtk::Popover,
+    list: gtk::Box,
+    /// Los controles que están ahora dentro de ⋮, y su grupo.
+    inside: RefCell<Vec<(gtk::Widget, gtk::Box)>>,
+    width: Cell<i32>,
+    subject: Cell<Option<&'static str>>,
+}
+
+impl Toolbar {
+    pub fn new(groups: Vec<Group>, end: Option<Tool>) -> Rc<Self> {
+        style::install();
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
+        for group in &groups {
+            line.append(&group.separator);
+            line.append(&group.content);
+        }
+        let scrolled = gtk::ScrolledWindow::builder()
+            .child(&line)
+            .hexpand(true)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .css_classes(["undershoot-start", "undershoot-end"])
+            .build();
+        // La rueda corriente también desplaza la barra.
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        wheel.connect_scroll(glib::clone!(
+            #[weak]
+            scrolled,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, _, dy| {
+                let position = scrolled.hadjustment();
+                position.set_value(position.value() + dy * 40.0);
+                glib::Propagation::Stop
+            }
+        ));
+        scrolled.add_controller(wheel);
+
+        let list = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).width_request(WIDTH).build();
+        let rows = gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).propagate_natural_width(true).build();
+        let menu = gtk::Popover::builder().child(&rows).css_classes(["posy-menu"]).build();
+        let more = gtk::MenuButton::builder()
+            .icon_name("view-more-symbolic")
+            .direction(gtk::ArrowType::Up)
+            .popover(&menu)
+            .tooltip_text(text("More Options"))
+            .css_classes(["flat"])
+            .build();
+        more.update_property(&[gtk::accessible::Property::Label(text("More Options"))]);
+
+        let row = gtk::Box::builder().spacing(GAP).css_classes(["posy-bar"]).build();
+        row.append(&scrolled);
+        if let Some(end) = &end {
+            row.append(&end.widget);
+        }
+        row.append(&more);
+        // Una capa vacía dice el ancho que hay, sea cual sea el de las herramientas.
+        let ruler = gtk::DrawingArea::builder().can_target(false).build();
+        let root = gtk::Overlay::builder().child(&row).build();
+        root.add_overlay(&ruler);
+
+        let bar = Rc::new(Self {
+            root: root.upcast(),
+            groups,
+            end,
+            end_wanted: Cell::new(true),
+            more,
+            menu,
+            list,
+            inside: RefCell::default(),
+            width: Cell::new(0),
+            subject: Cell::new(None),
+        });
+        let weak = Rc::downgrade(&bar);
+        ruler.connect_resize(move |_, width, _| {
+            // Durante el reparto del espacio no se puede cambiar lo que se ve.
+            let weak = weak.clone();
+            glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
+                if let Some(bar) = weak.upgrade().filter(|bar| bar.width.replace(width) != width) {
+                    bar.layout();
+                }
+                glib::ControlFlow::Break
+            });
+        });
+        let weak = Rc::downgrade(&bar);
+        // Se llena antes de abrirse, para que el teclado encuentre la primera fila.
+        bar.more.set_create_popup_func(move |more| {
+            if let Some(bar) = weak.upgrade().filter(|bar| more.popover().as_ref() == Some(&bar.menu)) {
+                bar.fill();
+            }
+        });
+        let weak = Rc::downgrade(&bar);
+        bar.menu.connect_closed(move |_| {
+            if let Some(bar) = weak.upgrade() {
+                bar.take_back();
+            }
+        });
+        bar
+    }
+
+    /// Sigue a la selección: el nombre del elemento, o ninguno.
+    pub fn follow(&self, subject: Option<&'static str>) {
+        if self.subject.replace(subject) != subject {
+            self.layout();
+        }
+    }
+
+    /// Cambia el sitio de una herramienta, para guardar lo que elija quien usa la app.
+    pub fn set_placement(&self, id: &str, placement: Placement) {
+        if let Some(tool) = self.tools().find(|tool| tool.id == id) {
+            tool.placement.set(placement);
+            self.layout();
+        }
+    }
+
+    /// Enseña o quita lo de la derecha. Su sitio se guarda siempre, para que las herramientas no
+    /// bailen: conviene darle un ancho fijo con `width_request`.
+    pub fn show_end(&self, wanted: bool) {
+        if self.end_wanted.replace(wanted) != wanted {
+            self.layout();
+        }
+    }
+
+    fn tools(&self) -> impl Iterator<Item = &Tool> {
+        self.groups.iter().flat_map(|group| &group.tools)
+    }
+
+    fn own(&self, tool: &Tool) -> bool {
+        tool.subject.is_some() && tool.subject == self.subject.get()
+    }
+
+    /// El sitio que le toca ahora. Nada si es de un elemento que no está seleccionado.
+    fn placement(&self, tool: &Tool) -> Option<Placement> {
+        match tool.placement.get() {
+            _ if tool.only && !self.own(tool) => None,
+            Placement::More if self.own(tool) => Some(Placement::IfRoom),
+            placement => Some(placement),
+        }
+    }
+
+    fn layout(&self) {
+        if self.width.get() == 0 {
+            return;
+        }
+        self.menu.popdown();
+        self.take_back();
+        let cost = |widget: &gtk::Widget| {
+            widget.set_visible(true);
+            widget.measure(gtk::Orientation::Horizontal, -1).1 + GAP
+        };
+        let mut available = self.width.get() - PADDING - cost(self.more.upcast_ref());
+        for (i, group) in self.groups.iter().enumerate() {
+            group.content.set_visible(true);
+            available -= if i > 0 { cost(group.separator.upcast_ref()) + GAP } else { 0 };
+        }
+        let mut turns: Vec<(&Tool, i32)> = Vec::new();
+        for tool in self.tools() {
+            let width = cost(&tool.widget);
+            match self.placement(tool) {
+                Some(Placement::Always) => available -= width,
+                Some(Placement::IfRoom) => turns.push((tool, width)),
+                _ => {}
+            }
+        }
+        if let Some(end) = &self.end {
+            let width = cost(&end.widget);
+            let room = available >= width;
+            available -= if room { width } else { 0 };
+            end.widget.set_visible(room && self.end_wanted.get());
+        }
+        turns.sort_by_key(|(tool, _)| !self.own(tool));
+        let mut shown = Vec::new();
+        for (tool, width) in turns {
+            // La primera que no cabe hace esperar a las siguientes: la barra se llena siempre en orden.
+            if width > available {
+                break;
+            }
+            available -= width;
+            shown.push(tool.id);
+        }
+        let mut before = false;
+        for group in &self.groups {
+            let mut order: Vec<&Tool> = group.tools.iter().collect();
+            order.sort_by_key(|tool| !self.own(tool));
+            let mut previous: Option<&gtk::Widget> = None;
+            let mut any = false;
+            for tool in order {
+                group.content.reorder_child_after(&tool.widget, previous);
+                previous = Some(&tool.widget);
+                let visible = self.placement(tool) == Some(Placement::Always) || shown.contains(&tool.id);
+                tool.widget.set_visible(visible);
+                any |= visible;
+            }
+            group.content.set_visible(any);
+            group.separator.set_visible(any && before);
+            before |= any;
+        }
+        self.more.set_visible(self.end_waits() || self.tools().any(|tool| self.waits(tool)));
+    }
+
+    fn waits(&self, tool: &Tool) -> bool {
+        self.placement(tool).is_some() && !tool.widget.get_visible()
+    }
+
+    fn end_waits(&self) -> bool {
+        self.end_wanted.get() && self.end.as_ref().is_some_and(|end| !end.widget.get_visible())
+    }
+
+    /// Lo que no está en la barra, con una sección por grupo.
+    fn fill(self: &Rc<Self>) {
+        self.take_back();
+        if let Some(rows) = self.list.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() {
+            rows.set_max_content_height((self.root.root().map_or(800, |root| root.height()) - AROUND).max(120));
+        }
+        while let Some(child) = self.list.first_child() {
+            self.list.remove(&child);
+        }
+        for group in &self.groups {
+            let waiting: Vec<_> = group.tools.iter().filter(|tool| self.waits(tool)).collect();
+            if waiting.is_empty() {
+                continue;
+            }
+            self.section();
+            self.list.append(&gtk::Label::builder().label(&group.title).xalign(0.0).css_classes(["dim-label", "caption-heading", "posy-caption"]).build());
+            for tool in waiting {
+                self.list.append(&self.row(tool));
+            }
+        }
+        if let Some(end) = self.end.as_ref().filter(|_| self.end_waits()) {
+            self.section();
+            self.list.append(&self.row(end));
+        }
+    }
+
+    fn section(&self) {
+        if self.list.first_child().is_some() {
+            self.list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        }
+    }
+
+    fn row(self: &Rc<Self>, tool: &Tool) -> gtk::Widget {
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        if !tool.icon.is_empty() {
+            line.append(&gtk::Image::from_icon_name(tool.icon));
+        }
+        let owner = tool.widget.downcast_ref::<gtk::MenuButton>();
+        // Un botón que ya dice algo, como un resumen, lo dice también aquí.
+        let label = owner.and_then(|owner| owner.child()).and_downcast::<gtk::Label>().map_or_else(|| tool.label.clone().into(), |label| label.label());
+        line.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).build());
+        if owner.is_some() {
+            line.append(&gtk::Image::from_icon_name("go-next-symbolic"));
+        } else if !tool.widget.is::<gtk::Button>() {
+            let home = tool.widget.parent().and_downcast::<gtk::Box>().expect("las herramientas están en cajas");
+            home.remove(&tool.widget);
+            tool.widget.set_visible(true);
+            line.append(&tool.widget);
+            line.add_css_class("posy-row");
+            self.inside.borrow_mut().push((tool.widget.clone(), home));
+            return line.upcast();
+        } else if tool.widget.downcast_ref::<gtk::ToggleButton>().is_some_and(|button| button.is_active()) {
+            line.append(&gtk::Image::from_icon_name("object-select-symbolic"));
+        }
+        let row = gtk::Button::builder().child(&line).css_classes(["flat", "posy-row"]).sensitive(tool.widget.get_sensitive()).build();
+        let (weak, widget) = (Rc::downgrade(self), tool.widget.clone());
+        row.connect_clicked(move |_| {
+            let Some(bar) = weak.upgrade() else { return };
+            bar.menu.popdown();
+            if let Some(owner) = widget.downcast_ref::<gtk::MenuButton>() {
+                bar.lend(owner);
+            } else if let Some(button) = widget.downcast_ref::<gtk::Button>() {
+                button.emit_clicked();
+            }
+        });
+        row.upcast()
+    }
+
+    /// Devuelve a la barra los controles que se estaban viendo dentro de ⋮.
+    fn take_back(&self) {
+        for (widget, home) in self.inside.take() {
+            if let Some(line) = widget.parent().and_downcast::<gtk::Box>() {
+                line.remove(&widget);
+            }
+            widget.set_visible(false);
+            home.append(&widget);
+        }
+    }
+
+    /// Abre en ⋮ el menú de una herramienta que no está a la vista, y se lo devuelve al cerrarse.
+    fn lend(&self, owner: &gtk::MenuButton) {
+        let Some(menu) = owner.popover() else { return };
+        owner.set_popover(gtk::Popover::NONE);
+        self.more.set_popover(Some(&menu));
+        let handler = Rc::new(Cell::new(None));
+        let (more, own, owner, taken) = (self.more.clone(), self.menu.clone(), owner.clone(), handler.clone());
+        handler.set(Some(menu.connect_closed(move |menu| {
+            if let Some(id) = taken.take() {
+                menu.disconnect(id);
+            }
+            let (more, own, owner, menu) = (more.clone(), own.clone(), owner.clone(), menu.clone());
+            // La opción elegida se ejecuta después de cerrarse.
+            glib::idle_add_local_once(move || {
+                more.set_popover(Some(&own));
+                owner.set_popover(Some(&menu));
+            });
+        })));
+        self.more.popup();
+    }
+}

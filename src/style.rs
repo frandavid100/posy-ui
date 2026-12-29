@@ -9,6 +9,9 @@ popover.posy-menu > contents { padding: 6px; }
 .posy-menu .posy-row { min-height: 24px; padding: 6px 10px; border-radius: 6px; font-weight: normal; }
 /* El nombre de un interruptor, con el mismo gris que el resto de filas. */
 .posy-menu box.posy-row > label:disabled { opacity: 0.5; }
+.posy-bar { padding: 6px; }
+.posy-bar separator { margin: 6px 3px; }
+.posy-menu .posy-caption { padding: 6px 10px 2px; }
 .posy-menu .posy-heading { padding: 6px 10px; }
 ";
 
