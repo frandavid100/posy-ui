@@ -97,6 +97,18 @@ async fn dialog(window: &adw::ApplicationWindow, which: &str) {
         }
         "guardar" => println!("{:?}", dialogs::save_failed(window, "gastos.xlsx", "No queda espacio en el disco.").await),
         "abrir" => dialogs::open_failed(window, "gastos.xlsx", "El archivo está dañado o tiene contenido que Stem no puede leer.").await,
+        "abrir-contraseña" => {
+            let mut wrong = false;
+            while let Some(password) = dialogs::ask_password(window, "gastos.xlsx", wrong).await {
+                wrong = password != "posy";
+                println!("{}", if wrong { "no es esa" } else { "abierto" });
+                if !wrong {
+                    break;
+                }
+            }
+        }
+        "contraseña" => println!("{:?}", dialogs::ask_protection(window, false, "").await),
+        "cambiar-contraseña" => println!("{:?}", dialogs::ask_protection(window, true, "").await),
         "perdidas" => {
             let reason = "Estas segmentaciones filtran una tabla que ha cambiado o ya no está.";
             println!("{:?}", dialogs::ask_losses(window, reason, &["Mes".into(), "Categoría".into()], true).await);

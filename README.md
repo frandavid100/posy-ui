@@ -140,7 +140,7 @@ zoom.set(88.0); // cuando cambia
 - Aumentar y disminuir no cierran la lista; elegir una opción cierra la lista, pero no el menú.
 - La app desactiva `zoom-out` y `zoom-in` al llegar a sus límites.
 
-## Diálogos de cerrar, guardar y pérdidas
+## Diálogos de cerrar, guardar, contraseña y pérdidas
 
 Funciones que esperan la respuesta, para usarlas dentro de `glib::spawn_future_local`. El primer
 argumento es la ventana.
@@ -158,6 +158,27 @@ match dialogs::ask_save(&window, "gastos.xlsx").await {
 - `ask_losses` avisa de lo que se perdería. La app dice por qué y, si lo sabe, qué partes; sin
   ellas, el título dice que «podría perderse» algo, no que se pierde.
   Si nunca sobrescribe el original, como Petal, no se ofrece «Guardar de todos modos».
+- `ask_password` pide la contraseña al abrir. Se repite con `wrong` mientras no sea la buena:
+
+  ```rust
+  let mut password = None;
+  let mut wrong = false;
+  loop {
+      match open(&path, password.as_deref()) {
+          Err(Error::Password) => {
+              password = Some(match dialogs::ask_password(&window, &name, wrong).await {
+                  Some(password) => password,
+                  None => return,
+              });
+              wrong = true;
+          }
+          other => break other,
+      }
+  }
+  ```
+
+- `ask_protection` la pone, la cambia o la quita. La app añade una frase si le hace falta, como la de
+  Leaf sobre las copias de recuperación, y avisa de que hay que guardar para que valga.
 - Al descartar los cambios, la app borra también su copia de recuperación, si la tiene.
 - Al guardar bien no se avisa.
 
