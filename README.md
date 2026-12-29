@@ -58,22 +58,21 @@ bar.follow(Some("table")); // al cambiar la selección
 
 ## Paleta de colores
 
-Los diez colores del tema con sus tonos, una opción sin color y «Otro color…».
+El selector estándar de GTK, el mismo que usa Leaf, y debajo los diez colores del tema del documento.
 
 ```rust
 let palette = Palette::new("Sin relleno", |color| match color {
     Color::None => …,
-    Color::Theme { index, tint } => …, // ligado al tema del documento
-    Color::Custom(rgba) => …,
+    Color::Theme(index) => …, // ligado al tema del documento
+    Color::Fixed(rgba) => …,
 });
 menu.submenu("Color de celda").widget(&palette.root);
 palette.set_theme(&colors); // al abrir un documento o cambiar su tema
 ```
 
-- Orden de los colores: fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis.
-- En GridCraft, `index` y `tint` se pasan tal cual: `{"theme": index, "tint": tint}`.
-- En DeckCraft son `{"scheme": nombre, "lumMod": (1 - |tint|) × 100000}` y, si `tint` es positivo,
-  además `"lumOff": tint × 100000`.
+- Orden de los colores del tema: fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis.
+- En GridCraft, el índice se pasa tal cual en `theme`; en DeckCraft es el nombre: `bg1`, `tx1`,
+  `bg2`, `tx2`, `accent1`…
 
 ## Probar
 
