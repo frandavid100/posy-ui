@@ -201,7 +201,7 @@ cuál hay que ir. `outline.select` marca dónde está el usuario.
 - Lo que se está escribiendo no se pierde cuando cambia la lista.
 - Con `set_can_compare(true)` sale el botón de comparar. Al empezar, la app llama a `set_comparison`
   con el nombre de la otra versión y añade las diferencias como hallazgos. En algo añadido, el botón
-  debe decir «Quitar», no «Recuperar».
+  debe decir «Quitar», no «Recuperar». `set_comparison_note` pone un aviso sobre cómo se compara.
 
 ## Probar
 

@@ -77,6 +77,7 @@ struct State {
     empty: gtk::Box,
     compare: gtk::Button,
     compared: gtk::Label,
+    note: gtk::Label,
     comparing: Cell<bool>,
     kinds: RefCell<Vec<Kind>>,
     findings: RefCell<Vec<Finding>>,
@@ -104,11 +105,13 @@ impl Review {
             .css_classes(["dim-label", "posy-compared"])
             .visible(false)
             .build();
+        let note = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(1).css_classes(["posy-compared"]).visible(false).build();
         let compare = gtk::Button::builder().hexpand(true).build();
         let footer = gtk::Box::builder().css_classes(["posy-add"]).visible(false).build();
         footer.append(&compare);
         root.append(&choices);
         root.append(&compared);
+        root.append(&note);
         root.append(&cards);
         root.append(&empty);
         let state = Rc::new(State {
@@ -117,6 +120,7 @@ impl Review {
             empty,
             compare,
             compared,
+            note,
             comparing: Cell::default(),
             kinds: RefCell::default(),
             findings: RefCell::default(),
@@ -175,7 +179,15 @@ impl Review {
         self.state.compare.set_child(Some(&child));
         self.state.compare.set_tooltip_text(Some(label));
         self.state.compared.set_visible(with.is_some());
+        self.state.note.set_visible(with.is_some() && !self.state.note.label().is_empty());
         self.state.compared.set_label(&fill(text("Compared with “{name}”"), &[("name", with.unwrap_or_default())]));
+    }
+
+    /// Un aviso sobre la comparación, ya traducido, como que compara celda por celda. Se ve
+    /// mientras se compara; `None` lo quita.
+    pub fn set_comparison_note(&self, note: Option<&str>) {
+        self.state.note.set_label(note.unwrap_or_default());
+        self.state.note.set_visible(note.is_some() && self.state.comparing.get());
     }
 
     /// Enseña el botón de comparar, en las apps que saben hacerlo.

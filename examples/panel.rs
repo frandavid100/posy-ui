@@ -174,6 +174,9 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
     });
     sidebar.review.set_can_compare(true);
     sidebar.review.set_comparison(comparing.then_some(if petal { "jardín-anterior.pptx" } else { "huerto-anterior.xlsx" }));
+    if !petal {
+        sidebar.review.set_comparison_note(Some("Compara cada celda con la que está en su mismo sitio. Si has insertado filas o columnas, saldrán más diferencias."));
+    }
     let place = |a: &str, b: &str| if petal { a.to_string() } else { b.to_string() };
     let comment = Finding {
         id: "c1".into(),
