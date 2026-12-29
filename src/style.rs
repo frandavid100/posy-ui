@@ -1,5 +1,7 @@
 use std::cell::Cell;
 
+use gtk::prelude::*;
+
 const CSS: &str = "
 popover.posy-menu > contents { padding: 6px; }
 .posy-menu .posy-header { min-height: 34px; padding: 0 10px; }
@@ -20,6 +22,27 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 .posy-bar separator { margin: 6px 3px; }
 .posy-menu .posy-caption { padding: 6px 10px 2px; }
 .posy-menu .posy-heading { padding: 6px 10px; }
+.posy-tabs, .posy-add, .posy-choices { padding: 6px; }
+.posy-add + .posy-tabs { padding-top: 0; }
+.posy-tabs button { border-radius: 10px; }
+.posy-choice > button:not(:hover) { background: transparent; box-shadow: none; }
+.posy-start { padding: 6px 0; }
+.posy-card { padding: 8px 12px; margin: 2px 0; font-weight: normal; }
+.posy-card .posy-detail { font-size: smaller; }
+.posy-thumbnail { border-radius: 6px; background: white; box-shadow: 0 0 0 1px alpha(black, 0.12); }
+/* Encima de una miniatura de cualquier color. */
+button.posy-discard { margin: 16px 18px; background: @window_bg_color; color: @window_fg_color; min-width: 28px; min-height: 28px; padding: 0; box-shadow: 0 0 0 1px alpha(black, 0.12); }
+button.posy-discard:hover { background: mix(@window_bg_color, @window_fg_color, 0.1); }
+.posy-outline { padding-top: 0; }
+.posy-outline > row { padding: 0 6px; min-height: 34px; }
+button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
+.posy-cards { padding: 2px 6px 8px; }
+.posy-finding { background: alpha(@window_fg_color, 0.05); border-radius: 8px; padding: 6px; }
+.posy-finding.resolved .posy-go, .posy-finding.resolved .posy-reply { opacity: 0.6; }
+.posy-go { padding: 4px; font-weight: normal; border-radius: 6px; }
+.posy-reply, .posy-composer { padding: 4px; }
+.posy-compared { padding: 2px 10px 8px; }
+.posy-empty { padding: 24px 12px; }
 ";
 
 /// Carga los estilos y los iconos la primera vez que se crea una pieza.
@@ -33,4 +56,23 @@ pub(crate) fn install() {
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);
     gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
+/// Un aviso breve en el sitio de una lista vacía.
+pub(crate) fn empty(title: &str, hint: &str) -> gtk::Box {
+    let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-empty"]).build();
+    for class in ["heading", "dim-label"] {
+        root.append(&gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(1).hexpand(true).css_classes([class]).build());
+    }
+    set_empty(&root, title, hint);
+    root
+}
+
+pub(crate) fn set_empty(root: &gtk::Box, title: &str, hint: &str) {
+    for (label, value) in [root.first_child(), root.last_child()].into_iter().zip([title, hint]) {
+        if let Some(label) = label.and_downcast::<gtk::Label>() {
+            label.set_label(value);
+            label.set_visible(!value.is_empty());
+        }
+    }
 }

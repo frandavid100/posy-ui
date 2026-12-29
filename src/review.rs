@@ -1,0 +1,416 @@
+//! Revisión: comentarios, errores y correcciones en tarjetas, con un filtro por tipo.
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use gtk::{gdk, gio, glib, prelude::*};
+
+use crate::{
+    i18n::{fill, text},
+    style,
+};
+
+/// Un tipo de hallazgo, con sus textos ya traducidos.
+#[derive(Clone, Debug)]
+pub struct Kind {
+    /// En plural, para el filtro: «Comentarios».
+    pub name: String,
+    pub icon: &'static str,
+    /// Lo que se ve cuando no hay ninguno, como «No hay comentarios», y qué hacer.
+    pub none: (String, String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reply {
+    pub author: String,
+    /// La fecha, ya escrita.
+    pub date: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Finding {
+    /// Lo que la app necesita para encontrarlo. No se puede repetir.
+    pub id: String,
+    /// Su tipo, contando desde cero en `set_kinds`.
+    pub kind: usize,
+    /// La palabra, el autor o el error.
+    pub title: String,
+    pub text: String,
+    /// En gris: dónde está o qué se sugiere.
+    pub detail: String,
+    pub date: String,
+    pub replies: Vec<Reply>,
+    pub resolved: bool,
+    pub can_reply: bool,
+    /// Botones a la vista: clave y texto. Si van a cambiar algo, la app recibe la clave.
+    pub actions: Vec<(&'static str, String)>,
+    /// Lo mismo, dentro del menú ⋮.
+    pub more: Vec<(&'static str, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Act {
+    /// Ir hasta ese sitio del documento.
+    Go(String),
+    /// Una de las claves de `actions` o `more`.
+    Do(String, &'static str),
+    Reply(String, String),
+    /// Elegir una versión anterior para comparar.
+    Compare,
+    EndComparison,
+}
+
+pub struct Review {
+    pub root: gtk::Box,
+    /// Fijo bajo la lista: empezar o terminar la comparación.
+    pub(crate) footer: gtk::Box,
+    state: Rc<State>,
+}
+
+type Run = RefCell<Option<Rc<dyn Fn(Act)>>>;
+
+struct State {
+    filter: gtk::DropDown,
+    cards: gtk::Box,
+    empty: gtk::Box,
+    compare: gtk::Button,
+    compared: gtk::Label,
+    comparing: Cell<bool>,
+    kinds: RefCell<Vec<Kind>>,
+    findings: RefCell<Vec<Finding>>,
+    /// La respuesta a medio escribir. Sobrevive a los cambios de la lista.
+    draft: RefCell<Option<(String, gtk::TextBuffer)>>,
+    filling: Cell<bool>,
+    run: Run,
+}
+
+impl Review {
+    pub(crate) fn new() -> Self {
+        style::install();
+        let filter = gtk::DropDown::builder().hexpand(true).css_classes(["flat", "posy-choice"]).build();
+        filter.update_property(&[gtk::accessible::Property::Label(text("Review Filter"))]);
+        let choices = gtk::Box::builder().css_classes(["posy-choices"]).build();
+        choices.append(&filter);
+        let cards = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).css_classes(["posy-cards"]).build();
+        let empty = style::empty("", "");
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let compared = gtk::Label::builder()
+            .xalign(0.0)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .max_width_chars(1)
+            .css_classes(["dim-label", "posy-compared"])
+            .visible(false)
+            .build();
+        let compare = gtk::Button::builder().hexpand(true).build();
+        let footer = gtk::Box::builder().css_classes(["posy-add"]).visible(false).build();
+        footer.append(&compare);
+        root.append(&choices);
+        root.append(&compared);
+        root.append(&cards);
+        root.append(&empty);
+        let state = Rc::new(State {
+            filter,
+            cards,
+            empty,
+            compare,
+            compared,
+            comparing: Cell::default(),
+            kinds: RefCell::default(),
+            findings: RefCell::default(),
+            draft: RefCell::default(),
+            filling: Cell::default(),
+            run: RefCell::default(),
+        });
+        state.filter.connect_selected_notify(glib::clone!(
+            #[weak]
+            state,
+            move |_| {
+                if !state.filling.get() {
+                    state.rebuild();
+                }
+            }
+        ));
+        state.compare.connect_clicked(glib::clone!(
+            #[weak]
+            state,
+            move |_| state.act(if state.comparing.get() { Act::EndComparison } else { Act::Compare })
+        ));
+        state.rebuild();
+        let review = Self { root, footer, state };
+        review.set_comparison(None);
+        review
+    }
+
+    pub fn set_kinds(&self, kinds: Vec<Kind>) {
+        let names: Vec<&str> = std::iter::once(text("All")).chain(kinds.iter().map(|k| k.name.as_str())).collect();
+        self.state.filling.set(true);
+        self.state.filter.set_model(Some(&gtk::StringList::new(&names)));
+        self.state.filling.set(false);
+        self.state.kinds.replace(kinds);
+        self.state.rebuild();
+    }
+
+    /// Lo que hay, en el orden del documento. Con lo mismo que antes no hace nada.
+    pub fn set(&self, findings: Vec<Finding>) {
+        if *self.state.findings.borrow() != findings {
+            self.state.findings.replace(findings);
+            self.state.rebuild();
+        }
+    }
+
+    /// Enseña solo un tipo, o todos con `None`.
+    pub fn set_filter(&self, kind: Option<usize>) {
+        self.state.filter.set_selected(kind.map_or(0, |k| k as u32 + 1));
+    }
+
+    /// El nombre de la versión con la que se compara, o `None` si no se compara. Las diferencias
+    /// son hallazgos como los demás.
+    pub fn set_comparison(&self, with: Option<&str>) {
+        self.state.comparing.set(with.is_some());
+        let label = text(if with.is_some() { "End Comparison" } else { "Compare with an Earlier Version…" });
+        let child = gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        self.state.compare.set_child(Some(&child));
+        self.state.compare.set_tooltip_text(Some(label));
+        self.state.compared.set_visible(with.is_some());
+        self.state.compared.set_label(&fill(text("Compared with “{name}”"), &[("name", with.unwrap_or_default())]));
+    }
+
+    /// Enseña el botón de comparar, en las apps que saben hacerlo.
+    pub fn set_can_compare(&self, can: bool) {
+        self.footer.set_visible(can);
+    }
+
+    pub fn connect_act(&self, run: impl Fn(Act) + 'static) {
+        self.state.run.replace(Some(Rc::new(run)));
+    }
+}
+
+impl State {
+    fn act(&self, act: Act) {
+        let run = self.run.borrow().clone();
+        if let Some(run) = run {
+            run(act);
+        }
+    }
+
+    fn rebuild(self: &Rc<Self>) {
+        // Tras aplicar o descartar una tarjeta, el foco sigue en la que ocupa su sitio.
+        let at = self.cards.focus_child().and_then(|child| std::iter::successors(self.cards.first_child(), |c| c.next_sibling()).position(|c| c == child));
+        while let Some(card) = self.cards.first_child() {
+            self.cards.remove(&card);
+        }
+        let findings = self.findings.borrow();
+        if self.draft.borrow().as_ref().is_some_and(|(id, _)| !findings.iter().any(|f| f.id == *id)) {
+            self.draft.replace(None);
+        }
+        let kind = match self.filter.selected() {
+            0 | gtk::INVALID_LIST_POSITION => None,
+            n => Some(n as usize - 1),
+        };
+        for finding in findings.iter().filter(|f| kind.is_none_or(|k| f.kind == k)) {
+            self.cards.append(&self.card(finding));
+        }
+        let none = self.cards.first_child().is_none();
+        self.cards.set_visible(!none);
+        self.empty.set_visible(none);
+        let kinds = self.kinds.borrow();
+        let (title, hint) = match kind.and_then(|k| kinds.get(k)) {
+            Some(kind) => (kind.none.0.as_str(), kind.none.1.as_str()),
+            None => (text("Nothing to Review"), ""),
+        };
+        style::set_empty(&self.empty, title, hint);
+        if let Some(at) = at {
+            let last = self.cards.observe_children().n_items().saturating_sub(1);
+            let card = std::iter::successors(self.cards.first_child(), |c| c.next_sibling()).nth(at.min(last as usize));
+            match card {
+                Some(card) => card.child_focus(gtk::DirectionType::TabForward),
+                None => self.filter.grab_focus(),
+            };
+        }
+    }
+
+    fn card(self: &Rc<Self>, finding: &Finding) -> gtk::Box {
+        let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["posy-finding"]).build();
+        if finding.resolved {
+            card.add_css_class("resolved");
+        }
+        let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        if let Some(kind) = self.kinds.borrow().get(finding.kind) {
+            head.append(&gtk::Image::builder().icon_name(kind.icon).valign(gtk::Align::Start).margin_top(2).tooltip_text(&kind.name).build());
+        }
+        head.append(&words(&finding.title, &["heading"]));
+        if !finding.date.is_empty() {
+            head.append(&gtk::Label::builder().label(&finding.date).valign(gtk::Align::Start).css_classes(["caption", "dim-label"]).build());
+        }
+        // Todo el texto es un botón: pulsarlo lleva al sitio.
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        body.append(&head);
+        for (value, class) in [(&finding.text, None), (&finding.detail, Some("dim-label"))] {
+            if !value.is_empty() {
+                body.append(&words(value, class.as_slice()));
+            }
+        }
+        if finding.resolved {
+            body.append(&words(text("Resolved"), &["dim-label"]));
+        }
+        let go = gtk::Button::builder().child(&body).tooltip_text(text("Go to This Place")).css_classes(["flat", "posy-go"]).build();
+        go.update_property(&[gtk::accessible::Property::Label(&[finding.title.as_str(), &finding.text, &finding.detail].join(". "))]);
+        self.connect(&go, Act::Go(finding.id.clone()));
+        card.append(&go);
+        for reply in &finding.replies {
+            card.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            let block = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["posy-reply"]).build();
+            let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            head.append(&words(&reply.author, &["heading"]));
+            head.append(&gtk::Label::builder().label(&reply.date).valign(gtk::Align::Start).css_classes(["caption", "dim-label"]).build());
+            block.append(&head);
+            block.append(&words(&reply.text, &[]));
+            card.append(&block);
+        }
+
+        let line = gtk::Box::builder().spacing(6).css_classes(["posy-acts"]).build();
+        for (key, name) in &finding.actions {
+            let button = gtk::Button::builder().label(name).can_shrink(true).build();
+            self.connect(&button, Act::Do(finding.id.clone(), key));
+            line.append(&button);
+        }
+        let writing = self.draft.borrow().as_ref().filter(|(id, _)| *id == finding.id).map(|(_, buffer)| buffer.clone());
+        if finding.can_reply {
+            let reply = gtk::Button::builder().label(text("Reply")).css_classes(["flat"]).visible(writing.is_none()).build();
+            let id = finding.id.clone();
+            reply.connect_clicked(glib::clone!(
+                #[weak(rename_to = state)]
+                self,
+                #[weak]
+                card,
+                move |reply| {
+                    reply.set_visible(false);
+                    let buffer = gtk::TextBuffer::new(None);
+                    state.draft.replace(Some((id.clone(), buffer.clone())));
+                    card.append(&state.composer(&id, &buffer));
+                }
+            ));
+            line.append(&reply);
+        }
+        if !finding.more.is_empty() {
+            line.append(&gtk::Box::builder().hexpand(true).build());
+            line.append(&self.more(finding));
+        }
+        if line.first_child().is_some() {
+            card.append(&line);
+        }
+        if let Some(buffer) = writing {
+            card.append(&self.composer(&finding.id, &buffer));
+        }
+        card
+    }
+
+    fn connect(self: &Rc<Self>, button: &gtk::Button, act: Act) {
+        button.connect_clicked(glib::clone!(
+            #[weak(rename_to = state)]
+            self,
+            move |_| state.act(act.clone())
+        ));
+    }
+
+    fn more(self: &Rc<Self>, finding: &Finding) -> gtk::MenuButton {
+        let menu = gio::Menu::new();
+        let group = gio::SimpleActionGroup::new();
+        for (key, name) in &finding.more {
+            menu.append(Some(name), Some(&format!("finding.{key}")));
+            let action = gio::SimpleAction::new(key, None);
+            let act = Act::Do(finding.id.clone(), key);
+            action.connect_activate(glib::clone!(
+                #[weak(rename_to = state)]
+                self,
+                move |_, _| state.act(act.clone())
+            ));
+            group.add_action(&action);
+        }
+        let button = gtk::MenuButton::builder().icon_name("view-more-symbolic").menu_model(&menu).tooltip_text(text("More Options")).css_classes(["flat"]).build();
+        button.insert_action_group("finding", Some(&group));
+        button
+    }
+
+    /// Donde se escribe la respuesta. Ctrl+Intro la envía y Escape la quita.
+    fn composer(self: &Rc<Self>, id: &str, buffer: &gtk::TextBuffer) -> gtk::Box {
+        let view =
+            gtk::TextView::builder().buffer(buffer).wrap_mode(gtk::WrapMode::WordChar).accepts_tab(false).left_margin(6).right_margin(6).top_margin(6).bottom_margin(6).build();
+        view.update_property(&[gtk::accessible::Property::Label(text("Reply"))]);
+        let scroll = gtk::ScrolledWindow::builder().child(&view).hscrollbar_policy(gtk::PolicyType::Never).min_content_height(72).css_classes(["frame"]).build();
+        let cancel = gtk::Button::with_label(text("Cancel"));
+        let send = gtk::Button::builder().label(text("Reply")).css_classes(["suggested-action"]).build();
+        let filled = |buffer: &gtk::TextBuffer| !buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).trim().is_empty();
+        send.set_sensitive(filled(buffer));
+        buffer.connect_changed(glib::clone!(
+            #[weak]
+            send,
+            move |buffer| send.set_sensitive(filled(buffer))
+        ));
+        cancel.connect_clicked(glib::clone!(
+            #[weak(rename_to = state)]
+            self,
+            move |_| {
+                state.draft.replace(None);
+                state.rebuild();
+            }
+        ));
+        let id = id.to_string();
+        send.connect_clicked(glib::clone!(
+            #[weak(rename_to = state)]
+            self,
+            #[weak]
+            buffer,
+            move |_| {
+                let reply = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).trim().to_string();
+                state.draft.replace(None);
+                state.act(Act::Reply(id.clone(), reply));
+                state.rebuild();
+            }
+        ));
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak]
+            send,
+            #[weak]
+            cancel,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, state| {
+                match key {
+                    gdk::Key::Escape => cancel.emit_clicked(),
+                    gdk::Key::Return | gdk::Key::KP_Enter if state.contains(gdk::ModifierType::CONTROL_MASK) => {
+                        if send.is_sensitive() {
+                            send.emit_clicked();
+                        }
+                    }
+                    _ => return glib::Propagation::Proceed,
+                }
+                glib::Propagation::Stop
+            }
+        ));
+        view.add_controller(keys);
+        let line = gtk::Box::builder().spacing(6).halign(gtk::Align::End).build();
+        line.append(&cancel);
+        line.append(&send);
+        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-composer"]).build();
+        root.append(&scroll);
+        root.append(&line);
+        glib::idle_add_local_once(glib::clone!(
+            #[weak]
+            view,
+            move || {
+                view.grab_focus();
+            }
+        ));
+        root
+    }
+}
+
+/// Un texto que ocupa el ancho del panel y nunca lo ensancha.
+fn words(value: &str, classes: &[&str]) -> gtk::Label {
+    gtk::Label::builder().label(value).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(1).css_classes(classes).build()
+}

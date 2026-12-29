@@ -1,0 +1,319 @@
+//! El panel lateral de Stem, sin sus documentos; con `APP=petal`, el de Petal.
+//! `VISTA` elige lo que se ve al abrir: inicio, hojas, estructura, revision, comparar o buscar.
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{cairo, gdk, glib, graphene};
+use posy_ui::{
+    Sidebar, View, icons,
+    outline::Item,
+    review::{Act, Finding, Kind, Reply},
+    start::{self, Card, Choice},
+};
+
+fn main() -> glib::ExitCode {
+    let app = adw::Application::builder().application_id("io.github.frandavid100.posy.panel").flags(gtk::gio::ApplicationFlags::NON_UNIQUE).build();
+    app.connect_activate(build);
+    app.run()
+}
+
+fn build(app: &adw::Application) {
+    gtk::IconTheme::for_display(&gdk::Display::default().unwrap()).add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/icons"));
+    let size = |name: &str, default| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    let petal = std::env::var("APP").is_ok_and(|v| v == "petal");
+    let sidebar = Rc::new(Sidebar::new(if petal { "Diapositivas" } else { "Hojas" }));
+    let names: [&str; 4] = if petal { ["Un jardín para las abejas", "Qué plantar", "Agua y refugio", "Calendario"] } else { ["Gastos", "Plantas", "Cosecha", "Riego"] };
+
+    let find = gtk::ToggleButton::builder().icon_name("edit-find-symbolic").tooltip_text("Buscar").build();
+    sidebar.header.pack_start(&find);
+    sidebar.header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").tooltip_text("Menú principal").build());
+    let field = gtk::SearchEntry::builder().placeholder_text("Buscar").valign(gtk::Align::Start).margin_start(12).margin_end(12).build();
+    sidebar.set_search(&field);
+    find.connect_toggled(glib::clone!(
+        #[weak]
+        sidebar,
+        #[weak]
+        field,
+        move |find| {
+            sidebar.set_searching(find.is_active());
+            if find.is_active() {
+                field.grab_focus();
+            }
+        }
+    ));
+    sidebar.connect_view(move |view| {
+        println!("vista {view:?}");
+        find.set_active(view == View::Search);
+    });
+
+    let list = gtk::ListBox::builder().css_classes(["navigation-sidebar"]).build();
+    for (i, name) in names.iter().enumerate() {
+        let picture =
+            gtk::Picture::builder().paintable(&drawing(petal, i, 190.0)).halign(gtk::Align::Center).overflow(gtk::Overflow::Hidden).css_classes(["posy-thumbnail"]).build();
+        picture.set_size_request(190, if petal { 107 } else { 118 });
+        let row = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_top(6).margin_bottom(6).build();
+        row.append(&picture);
+        row.append(&gtk::Label::new(Some(&if petal { (i + 1).to_string() } else { name.to_string() })));
+        list.append(&row);
+    }
+    list.select_row(list.row_at_index(0).as_ref());
+    sidebar.set_pages(&list);
+    let add = adw::ButtonContent::builder().icon_name("list-add-symbolic").label(if petal { "Nueva diapositiva" } else { "Hoja nueva" }).build();
+    sidebar.set_add(&gtk::Button::builder().child(&add).build());
+
+    fill_start(&sidebar, petal);
+    fill_outline(&sidebar, petal, &names);
+    fill_review(&sidebar, petal, false);
+
+    let page = gtk::Picture::builder().paintable(&drawing(petal, 0, 900.0)).content_fit(gtk::ContentFit::Contain).can_shrink(true).build();
+    page.set_margin_start(24);
+    page.set_margin_end(24);
+    let header = adw::HeaderBar::new();
+    let view = adw::ToolbarView::builder().content(&page).build();
+    view.add_top_bar(&header);
+    let split = adw::OverlaySplitView::builder().sidebar(&sidebar.root).content(&view).min_sidebar_width(240.0).max_sidebar_width(240.0).build();
+    let show = gtk::ToggleButton::builder().icon_name("sidebar-show-symbolic").tooltip_text("Panel lateral").build();
+    split.bind_property("show-sidebar", &show, "active").bidirectional().sync_create().build();
+    header.pack_start(&show);
+
+    let which = std::env::var("VISTA").unwrap_or_default();
+    let title = match (which.as_str(), petal) {
+        ("inicio", true) => "Presentación sin título",
+        ("inicio", false) => "Libro sin título",
+        (_, true) => "Un jardín para las abejas.pptx",
+        _ => "El huerto de la azotea.xlsx",
+    };
+    let window = adw::ApplicationWindow::builder().application(app).title(title).default_width(size("ANCHO", 900)).default_height(size("ALTO", 640)).content(&split).build();
+    window.set_size_request(360, 200);
+    let narrow = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 620sp").unwrap());
+    narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
+    window.add_breakpoint(narrow);
+    match which.as_str() {
+        "inicio" => {
+            page.set_paintable(Some(&drawing(petal, 9, 900.0)));
+            sidebar.set_starting(true);
+        }
+        "estructura" => sidebar.show(View::Outline),
+        "revision" => sidebar.show(View::Review),
+        "buscar" => sidebar.show(View::Search),
+        "comparar" => {
+            fill_review(&sidebar, petal, true);
+            sidebar.show(View::Review);
+        }
+        _ => {}
+    }
+    // El panel dura lo que la ventana.
+    window.connect_destroy(move |_| {
+        let _ = &sidebar;
+    });
+    window.present();
+}
+
+fn fill_start(sidebar: &Rc<Sidebar>, petal: bool) {
+    let card = |id: &str, name: &str, detail: Option<&str>| Card { id: id.into(), name: name.into(), detail: detail.map(Into::into) };
+    let (saved, templates): (_, [&str; 2]) = if petal { ("Charla del vivero", ["Clase", "Informe breve"]) } else { ("Cuentas del vivero", ["Presupuesto", "Lista de tareas"]) };
+    sidebar.start.set(start::Kind::Recovery, vec![card("1", saved, Some("29/12/26 13:52"))]);
+    sidebar.start.set_preview(start::Kind::Recovery, "1", &drawing(petal, 2, 190.0));
+    sidebar.start.set(start::Kind::Template, templates.iter().map(|name| card(name, name, None)).collect());
+    for (i, name) in templates.iter().enumerate() {
+        sidebar.start.set_preview(start::Kind::Template, name, &drawing(petal, i + 4, 190.0));
+    }
+    let weak = Rc::downgrade(sidebar);
+    sidebar.start.connect_choice(move |choice| {
+        println!("{choice:?}");
+        let Some(sidebar) = weak.upgrade() else { return };
+        match choice {
+            Choice::Discard(_) => sidebar.start.set(start::Kind::Recovery, vec![]),
+            Choice::TemplatesFolder => {}
+            _ => sidebar.set_starting(false),
+        }
+    });
+}
+
+fn fill_outline(sidebar: &Sidebar, petal: bool, names: &[&str; 4]) {
+    let item = |label: &str, icon, level, kind| Item { id: format!("{level} {label}"), label: label.into(), icon, level, kind };
+    let chart = Some("stem-chart-symbolic");
+    if petal {
+        sidebar.outline.set_kinds(&["Títulos", "Tablas", "Imágenes"]);
+        sidebar.outline.set(vec![
+            item("Introducción", None, 0, None),
+            item(names[0], None, 1, Some(0)),
+            item("En el jardín", None, 0, None),
+            item(names[1], None, 1, Some(0)),
+            item("Flores por estación", Some(icons::TABLE), 2, Some(1)),
+            item("Lavanda", Some(icons::IMAGE), 2, Some(2)),
+            item(names[2], None, 1, Some(0)),
+            item(names[3], None, 1, Some(0)),
+        ]);
+    } else {
+        sidebar.outline.set_kinds(&["Tablas", "Gráficos", "Nombres"]);
+        sidebar.outline.set(vec![
+            item(names[0], None, 0, None),
+            item("TablaGastos", Some(icons::TABLE), 1, Some(0)),
+            item("Gasto por mes", chart, 1, Some(1)),
+            item("Presupuesto", Some("user-bookmarks-symbolic"), 1, Some(2)),
+            item(names[1], None, 0, None),
+            item("TablaPlantas", Some(icons::TABLE), 1, Some(0)),
+            item(names[2], None, 0, None),
+            item("Kilos por planta", chart, 1, Some(1)),
+            item(names[3], None, 0, None),
+        ]);
+    }
+    sidebar.outline.connect_activated(|id| println!("ir a {id}"));
+}
+
+fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
+    let kind = |name: &str, icon, none: &str, hint: &str| Kind { name: name.into(), icon, none: (none.into(), hint.into()) };
+    let comments = kind("Comentarios", icons::COMMENT, "No hay comentarios", "Se añaden desde el menú ⋮ de la barra inferior");
+    let error = "dialog-warning-symbolic";
+    let changes = kind("Diferencias", "document-edit-symbolic", "Sin diferencias", "");
+    sidebar.review.set_kinds(if petal {
+        vec![comments, kind("Ortografía", "tools-check-spelling-symbolic", "No hay correcciones", ""), kind("Accesibilidad", error, "Sin avisos", ""), changes]
+    } else {
+        vec![comments, kind("Errores", error, "No hay celdas con error", ""), changes]
+    });
+    sidebar.review.set_can_compare(true);
+    sidebar.review.set_comparison(comparing.then_some(if petal { "jardín-anterior.pptx" } else { "huerto-anterior.xlsx" }));
+    let place = |a: &str, b: &str| if petal { a.to_string() } else { b.to_string() };
+    let comment = Finding {
+        id: "c1".into(),
+        title: "Marta".into(),
+        text: place("¿Ponemos aquí la foto del romero?", "¿Está incluido el abono de marzo?"),
+        detail: place("Diapositiva 2", "Gastos, C5"),
+        date: "Ayer".into(),
+        replies: vec![Reply { author: "Luis".into(), date: "Hoy".into(), text: "Sí, la añado.".into() }],
+        can_reply: true,
+        more: vec![("resolve", "Resolver".into()), ("delete", "Eliminar".into())],
+        ..Default::default()
+    };
+    let list = if comparing {
+        let change = |id: &str, title: &str, text: &str, detail: String, back: &str| Finding {
+            id: id.into(),
+            kind: if petal { 3 } else { 2 },
+            title: title.into(),
+            text: text.into(),
+            detail,
+            actions: vec![("accept", back.into()), ("reject", "Conservar".into())],
+            ..Default::default()
+        };
+        vec![
+            change("d1", "Cambiado", &place("El título era «Plantar para abejas»", "Era 120 y ahora es 135"), place("Diapositiva 2", "Gastos, B4"), "Recuperar"),
+            change("d2", "Añadido", &place("No estaba en la versión anterior", "La hoja no estaba en la versión anterior"), place("Diapositiva 4", "Riego"), "Quitar"),
+        ]
+    } else if petal {
+        vec![
+            comment,
+            Finding {
+                id: "o1".into(),
+                kind: 1,
+                title: "abejorro5".into(),
+                text: "Puede tener una falta".into(),
+                detail: "Sugerencia: abejorros".into(),
+                actions: vec![("apply", "Aplicar".into()), ("ignore", "Ignorar".into())],
+                ..Default::default()
+            },
+            Finding {
+                id: "a1".into(),
+                kind: 2,
+                title: "Imagen sin descripción".into(),
+                detail: "Diapositiva 3".into(),
+                actions: vec![("describe", "Describir…".into())],
+                ..Default::default()
+            },
+        ]
+    } else {
+        vec![
+            comment,
+            Finding { id: "e1".into(), kind: 1, title: "#¡DIV/0!".into(), text: "La fórmula divide entre cero".into(), detail: "Cosecha, D7".into(), ..Default::default() },
+            Finding { id: "e2".into(), kind: 1, title: "#¿NOMBRE?".into(), text: "No existe el nombre «Presupuest»".into(), detail: "Gastos, E2".into(), ..Default::default() },
+        ]
+    };
+    sidebar.review.set(list.clone());
+    let (weak, list) = (Rc::downgrade(sidebar), std::cell::RefCell::new(list));
+    sidebar.review.connect_act(move |act| {
+        println!("{act:?}");
+        let Some(sidebar) = weak.upgrade() else { return };
+        let mut findings = list.borrow_mut();
+        match act {
+            Act::Go(_) => return,
+            Act::Compare | Act::EndComparison => {
+                drop(findings);
+                return fill_review(&sidebar, petal, act == Act::Compare);
+            }
+            Act::Reply(id, text) => {
+                if let Some(f) = findings.iter_mut().find(|f| f.id == id) {
+                    f.replies.push(Reply { author: "Tú".into(), date: "Ahora".into(), text });
+                }
+            }
+            Act::Do(id, "resolve") => findings.iter_mut().filter(|f| f.id == id).for_each(|f| f.resolved = true),
+            Act::Do(id, _) => findings.retain(|f| f.id != id),
+        }
+        sidebar.review.set(findings.clone());
+    });
+}
+
+/// Una hoja o una diapositiva inventada. La 9 está en blanco.
+fn drawing(petal: bool, which: usize, width: f64) -> gdk::Paintable {
+    let (w, h) = (900.0, if petal { 506.0 } else { 560.0 });
+    let scale = width / w;
+    let snapshot = gtk::Snapshot::new();
+    let cr = snapshot.append_cairo(&graphene::Rect::new(0.0, 0.0, width as f32, (h * scale) as f32));
+    cr.scale(scale, scale);
+    let color = |cr: &cairo::Context, hex: u32| {
+        let part = |shift: u32| f64::from(hex >> shift & 255) / 255.0;
+        cr.set_source_rgb(part(16), part(8), part(0));
+    };
+    let block = |hex: u32, x: f64, y: f64, w: f64, h: f64| {
+        color(&cr, hex);
+        cr.rectangle(x, y, w, h);
+        let _ = cr.fill();
+    };
+    let write = |hex: u32, size: f64, x: f64, y: f64, text: &str| {
+        color(&cr, hex);
+        cr.select_font_face("Inter", cairo::FontSlant::Normal, if size > 24.0 { cairo::FontWeight::Bold } else { cairo::FontWeight::Normal });
+        cr.set_font_size(size);
+        cr.move_to(x, y);
+        let _ = cr.show_text(text);
+    };
+    block(0xffffff, 0.0, 0.0, w, h);
+    let tint = [0x26a269, 0xe66100, 0x1c71d8, 0x9141ac, 0xc64600, 0x2ec27e][which % 6];
+    if petal {
+        if which == 9 {
+            write(0x9a9996, 44.0, 200.0, 220.0, "Pulsa para añadir un título");
+            write(0x9a9996, 24.0, 300.0, 290.0, "Pulsa para añadir un subtítulo");
+        } else {
+            let titles = ["Un jardín para las abejas", "Qué plantar", "Agua y refugio", "Calendario", "Título de la clase", "Informe"];
+            write(tint, 50.0, 60.0, 110.0, titles[which]);
+            for (i, line) in ["Flores de marzo a octubre", "Nada de pesticidas", "Un rincón sin segar"].iter().enumerate() {
+                write(0x3d3846, 24.0, 90.0, 200.0 + 60.0 * i as f64, line);
+            }
+            color(&cr, tint);
+            cr.arc(700.0, 300.0, 110.0, 0.0, std::f64::consts::TAU);
+            let _ = cr.fill();
+            block(0xf6d32d, 660.0, 260.0, 80.0, 80.0);
+        }
+    } else {
+        for x in 0..7 {
+            block(0xdeddda, 130.0 * f64::from(x), 0.0, 1.0, h);
+        }
+        for y in 0..15 {
+            block(0xdeddda, 0.0, 40.0 * f64::from(y), w, 1.0);
+        }
+        if which != 9 {
+            block(tint, 130.0, 40.0, 520.0, 40.0);
+            for (i, head) in ["Mes", "Plantas", "Abono", "Total"].iter().enumerate() {
+                write(0xffffff, 22.0, 142.0 + 130.0 * i as f64, 68.0, head);
+            }
+            for (i, month) in ["Enero", "Febrero", "Marzo", "Abril", "Mayo"].iter().enumerate() {
+                let y = 108.0 + 40.0 * i as f64;
+                write(0x3d3846, 22.0, 142.0, y, month);
+                for (c, value) in [40 + 7 * i + which, 12 + 3 * i, 52 + 10 * i + which].iter().enumerate() {
+                    write(0x3d3846, 22.0, 330.0 + 130.0 * c as f64, y, &value.to_string());
+                }
+                block(tint, 180.0 + 90.0 * i as f64, 500.0 - 35.0 * (i + 1) as f64, 60.0, 35.0 * (i + 1) as f64);
+            }
+        }
+    }
+    drop(cr);
+    snapshot.to_paintable(None).unwrap()
+}

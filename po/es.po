@@ -107,3 +107,72 @@ msgstr "{action} ({count} pasos)"
 
 msgid "Keyboard Shortcuts"
 msgstr "Atajos de teclado"
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Navigation"
+msgstr "Navegación"
+
+msgid "Structure"
+msgstr "Estructura"
+
+msgid "Review"
+msgstr "Revisión"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "Open Templates Folder"
+msgstr "Abrir carpeta de plantillas"
+
+msgid "Discard recovery of “{name}”"
+msgstr "Descartar la recuperación de «{name}»"
+
+msgid "Discard Recovery?"
+msgstr "¿Descartar la recuperación?"
+
+msgid "The recovery copy of “{name}” will be permanently deleted. This cannot be undone."
+msgstr "La copia de recuperación de «{name}» se eliminará para siempre. No se puede deshacer."
+
+msgid "Filter Navigation"
+msgstr "Filtrar la navegación"
+
+msgid "Nothing to Show"
+msgstr "Nada que mostrar"
+
+msgid "The document has no elements of this type."
+msgstr "El documento no tiene elementos de este tipo."
+
+msgid "Expand “{name}”"
+msgstr "Desplegar «{name}»"
+
+msgid "Collapse “{name}”"
+msgstr "Plegar «{name}»"
+
+msgid "Review Filter"
+msgstr "Filtro de revisión"
+
+msgid "Nothing to Review"
+msgstr "Nada que revisar"
+
+msgid "Go to This Place"
+msgstr "Ir a este sitio"
+
+msgid "Reply"
+msgstr "Responder"
+
+msgid "Resolved"
+msgstr "Resuelto"
+
+msgid "Compare with an Earlier Version…"
+msgstr "Comparar con otra versión…"
+
+msgid "End Comparison"
+msgstr "Terminar la comparación"
+
+msgid "Compared with “{name}”"
+msgstr "Comparado con «{name}»"
