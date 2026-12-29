@@ -1,8 +1,10 @@
 //! La barra y los menús de Stem y Petal, sin sus documentos.
 //! `cargo run --example demo` enseña los de Stem; con `APP=petal`, los de Petal.
+use std::{cell::RefCell, rc::Rc};
+
 use adw::prelude::*;
 use gtk::{gio, glib};
-use posy_ui::{Color, ElementMenu, Group, Palette, Placement, Tool, Toolbar};
+use posy_ui::{Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar};
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("io.github.frandavid100.posy.demo").flags(gio::ApplicationFlags::NON_UNIQUE).build();
@@ -60,11 +62,68 @@ fn build(app: &adw::Application) {
     }
 
     let view = adw::ToolbarView::builder().content(&middle).bottom_bar_style(adw::ToolbarStyle::RaisedBorder).build();
-    view.add_top_bar(&adw::HeaderBar::new());
+    view.add_top_bar(&header(&window));
     view.add_bottom_bar(&bar.root);
     window.set_content(Some(&view));
     window.set_size_request(300, 200);
     window.present();
+}
+
+/// La cabecera, con una historia inventada. `PASOS` dice cuántos pasos tiene.
+fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
+    let names = ["Negrita", "Texto escrito", "Texto escrito", "Texto escrito", "Color de relleno", "Insertar tabla", "Bordes", "Combinar celdas"];
+    let count = std::env::var("PASOS").ok().and_then(|v| v.parse().ok()).unwrap_or(names.len());
+    // Lo hecho y lo deshecho, con lo más reciente al final.
+    let done: Vec<&str> = names.iter().rev().cycle().take(count).copied().collect();
+    let stacks = Rc::new(RefCell::new([done, vec![]]));
+    let actions = ["undo", "redo"].map(|name| gio::SimpleAction::new(name, None));
+    actions[1].set_enabled(false);
+    actions[0].set_enabled(count > 0);
+    let travel = {
+        let (stacks, actions) = (stacks.clone(), actions.clone());
+        move |redo: bool, count: usize| {
+            println!("{} {count}", if redo { "rehacer" } else { "deshacer" });
+            let mut stacks = stacks.borrow_mut();
+            for _ in 0..count {
+                if let Some(step) = stacks[redo as usize].pop() {
+                    stacks[!redo as usize].push(step);
+                }
+            }
+            actions.iter().zip(stacks.iter()).for_each(|(action, steps)| action.set_enabled(!steps.is_empty()));
+        }
+    };
+    for (redo, action) in [false, true].into_iter().zip(&actions) {
+        let travel = travel.clone();
+        action.connect_activate(move |_, _| travel(redo, 1));
+        window.add_action(action);
+    }
+    let app = window.application().unwrap();
+    app.set_accels_for_action("win.undo", &["<Control>z"]);
+    app.set_accels_for_action("win.redo", &["<Control><Shift>z"]);
+
+    let steps = move |redo: bool| {
+        let stacks = stacks.borrow();
+        let steps: Vec<_> = stacks[redo as usize].iter().rev().collect();
+        // Lo escrito de seguido sale en una sola fila.
+        steps.iter().enumerate().map(|(i, step)| (**step != "Texto escrito" || steps.get(i + 1) != Some(step)).then(|| step.to_string())).collect()
+    };
+    let history = History::new("win.undo", "win.redo", steps, travel);
+    for (width, room) in [(560, Room::Buttons), (400, Room::Menu)] {
+        let point = adw::Breakpoint::new(adw::BreakpointCondition::parse(&format!("max-width: {width}sp")).unwrap());
+        history.set_room_at(&point, room);
+        window.add_breakpoint(point);
+    }
+
+    let menu = gio::Menu::new();
+    menu.append_section(None, &history.menu);
+    let file = gio::Menu::new();
+    file.append(Some("Guardar"), Some("win.insert"));
+    file.append(Some("Imprimir…"), Some("win.insert"));
+    menu.append_section(None, &file);
+    let header = adw::HeaderBar::new();
+    header.pack_start(&history.root);
+    header.pack_end(&gtk::MenuButton::builder().icon_name("view-more-symbolic").menu_model(&menu).tooltip_text("Menú del documento").build());
+    header
 }
 
 /// Un menú con una sola opción, donde la app pondría el suyo.

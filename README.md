@@ -76,6 +76,28 @@ palette.set_theme(&colors); // al abrir un documento o cambiar su tema
 - En GridCraft, el índice se pasa tal cual en `theme`; en DeckCraft es el nombre: `bg1`, `tx1`,
   `bg2`, `tx2`, `accent1`…
 
+## Deshacer y rehacer
+
+Dos botones en la cabecera, cada uno con la lista de sus pasos.
+
+```rust
+let history = History::new(
+    "win.undo", // o "win.undo(1)" si la acción lleva el número de pasos
+    "win.redo",
+    move |redo| steps(redo), // nombres ya traducidos, el más reciente primero
+    move |redo, count| { …; canvas.grab_focus(); },
+);
+header.pack_start(&history.root);
+document_menu.append_section(None, &history.menu);
+history.set_room_at(&narrow, Room::Buttons); // sin las listas
+history.set_room_at(&narrowest, Room::Menu); // en el menú del documento
+```
+
+- La app desactiva `win.undo` y `win.redo` cuando no hay pasos; las listas se ponen en gris con ellos.
+- Los pasos se piden al abrir la lista, y se enseñan hasta 20 filas.
+- Un `None` se junta con el paso que le sigue: así, lo escrito letra a letra sale en una sola fila.
+- Falta «Repetir la última acción», que Leaf ofrece en el botón de rehacer.
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.

@@ -9,6 +9,13 @@ pub(crate) fn text(id: &'static str) -> &'static str {
         "Text" if spanish => "Texto",
         "Accent" if spanish => "Énfasis",
         "Theme Colors" if spanish => "Colores del tema",
+        "Undo" if spanish => "Deshacer",
+        "Redo" if spanish => "Rehacer",
+        "Undo (Ctrl+Z)" if spanish => "Deshacer (Ctrl+Z)",
+        "Redo (Ctrl+Shift+Z)" if spanish => "Rehacer (Ctrl+Mayús+Z)",
+        "Undo History" if spanish => "Historial de deshacer",
+        "Redo History" if spanish => "Historial de rehacer",
+        "{action} ({count} steps)" if spanish => "{action} ({count} pasos)",
         _ => id,
     }
 }

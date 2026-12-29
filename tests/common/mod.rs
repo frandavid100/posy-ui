@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use std::{cell::Cell, rc::Rc};
 
 use gtk::{glib, prelude::*};
