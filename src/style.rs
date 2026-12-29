@@ -32,6 +32,8 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 .posy-card { padding: 8px 12px; margin: 2px 0; font-weight: normal; }
 .posy-card .posy-detail { font-size: smaller; }
 .posy-thumbnail { border-radius: 6px; background: white; box-shadow: 0 0 0 1px alpha(black, 0.12); }
+/* La miniatura es blanca también con el tema oscuro. */
+.posy-lock { color: alpha(black, 0.55); }
 /* Encima de una miniatura de cualquier color. */
 button.posy-discard { margin: 16px 18px; background: @window_bg_color; color: @window_fg_color; min-width: 28px; min-height: 28px; padding: 0; box-shadow: 0 0 0 1px alpha(black, 0.12); }
 button.posy-discard:hover { background: mix(@window_bg_color, @window_fg_color, 0.1); }

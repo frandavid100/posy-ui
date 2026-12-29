@@ -215,6 +215,7 @@ sidebar.set_starting(true); // al abrir una pestaña; false al empezar a escribi
 
 - La app guarda las copias, las lista y las abre. Si hay alguna, conviene abrir el panel aunque
   estuviera escondido. Al recuperar o descartar una, hay que quitarla de las demás pestañas.
+- Si una copia tiene contraseña, `set_locked` pone un candado en vez de la miniatura.
 - `Choice::Discard` llega ya confirmado.
 - `start::templates_folder` y `start::templates` buscan las plantillas del sistema. Una plantilla se
   abre como documento nuevo, sin su ruta, para no escribir encima.

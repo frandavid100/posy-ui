@@ -245,3 +245,6 @@ msgstr "Historial de repetición"
 
 msgid "Unsupported Parts"
 msgstr "Partes no compatibles"
+
+msgid "Password Protected"
+msgstr "Protegido con contraseña"

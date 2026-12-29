@@ -1,5 +1,5 @@
 //! El panel lateral de Stem, sin sus documentos; con `APP=petal`, el de Petal.
-//! `VISTA` elige lo que se ve al abrir: inicio, hojas, estructura, revision, comparar, motivo o buscar.
+//! `VISTA` elige lo que se ve al abrir: inicio, candado, hojas, estructura, revision, comparar, motivo o buscar.
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -82,8 +82,8 @@ fn build(app: &adw::Application) {
 
     let which = std::env::var("VISTA").unwrap_or_default();
     let title = match (which.as_str(), petal) {
-        ("inicio", true) => "Presentación sin título",
-        ("inicio", false) => "Libro sin título",
+        ("inicio" | "candado", true) => "Presentación sin título",
+        ("inicio" | "candado", false) => "Libro sin título",
         (_, true) => "Un jardín para las abejas.pptx",
         _ => "El huerto de la azotea.xlsx",
     };
@@ -93,7 +93,7 @@ fn build(app: &adw::Application) {
     narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
     window.add_breakpoint(narrow);
     match which.as_str() {
-        "inicio" => {
+        "inicio" | "candado" => {
             page.set_paintable(Some(&drawing(petal, 9, 900.0)));
             sidebar.set_starting(true);
         }
@@ -202,7 +202,13 @@ fn connect_search(search: &Rc<Search>, petal: bool, close: impl Fn() + 'static) 
 fn fill_start(sidebar: &Rc<Sidebar>, petal: bool) {
     let card = |id: &str, name: &str, detail: Option<&str>| Card { id: id.into(), name: name.into(), detail: detail.map(Into::into) };
     let (saved, templates): (_, [&str; 2]) = if petal { ("Charla del vivero", ["Clase", "Informe breve"]) } else { ("Cuentas del vivero", ["Presupuesto", "Lista de tareas"]) };
-    sidebar.start.set(start::Kind::Recovery, vec![card("1", saved, Some("29/12/26 13:52"))]);
+    let mut copies = vec![card("1", saved, Some("29/12/26 13:52"))];
+    // `VISTA=candado`: una de las copias tiene contraseña.
+    if std::env::var("VISTA").is_ok_and(|v| v == "candado") {
+        copies.insert(0, card("2", if petal { "Notas del curso" } else { "Nóminas" }, Some("29/12/26 14:10")));
+    }
+    sidebar.start.set(start::Kind::Recovery, copies);
+    sidebar.start.set_locked(start::Kind::Recovery, "2");
     sidebar.start.set_preview(start::Kind::Recovery, "1", &drawing(petal, 2, 190.0));
     sidebar.start.set(start::Kind::Template, templates.iter().map(|name| card(name, name, None)).collect());
     for (i, name) in templates.iter().enumerate() {

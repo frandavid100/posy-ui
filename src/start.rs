@@ -50,9 +50,16 @@ pub struct Start {
 
 type Run = RefCell<Option<Rc<dyn Fn(Choice)>>>;
 
+/// La miniatura, y un candado para cuando no se puede enseñar.
+struct Preview {
+    root: gtk::Overlay,
+    picture: gtk::Picture,
+    lock: gtk::Image,
+}
+
 struct Group {
     root: gtk::Box,
-    cards: RefCell<Vec<(Card, gtk::Picture)>>,
+    cards: RefCell<Vec<(Card, Preview)>>,
 }
 
 impl Start {
@@ -95,10 +102,18 @@ impl Start {
         group.root.set_visible(!cards.is_empty());
         let new = cards.into_iter().map(|card| {
             let picture = gtk::Picture::builder().can_shrink(true).halign(gtk::Align::Center).overflow(gtk::Overflow::Hidden).css_classes(["posy-thumbnail"]).build();
-            let before = old.iter().find(|(o, _)| o.id == card.id && o.detail == card.detail).and_then(|(_, p)| p.paintable());
-            paint(&picture, before.as_ref());
-            group.root.append(&self.card(kind, &card, &picture));
-            (card, picture)
+            let lock = gtk::Image::builder().icon_name("system-lock-screen-symbolic").pixel_size(32).css_classes(["posy-lock"]).can_target(false).visible(false).build();
+            let root = gtk::Overlay::builder().child(&picture).halign(gtk::Align::Center).build();
+            root.add_overlay(&lock);
+            let preview = Preview { root, picture, lock };
+            let before = old.iter().find(|(o, _)| o.id == card.id && o.detail == card.detail).map(|(_, p)| p);
+            paint(&preview.picture, before.and_then(|p| p.picture.paintable()).as_ref());
+            let button = self.card(kind, &card, &preview);
+            group.root.append(&button);
+            if before.is_some_and(|p| p.lock.get_visible()) {
+                preview.set_locked(true);
+            }
+            (card, preview)
         });
         let new = new.collect();
         group.cards.replace(new);
@@ -106,14 +121,23 @@ impl Start {
 
     /// Pone la miniatura cuando la app la tiene dibujada; se ajusta al ancho del panel.
     pub fn set_preview(&self, kind: Kind, id: &str, image: &impl IsA<gdk::Paintable>) {
-        if let Some((_, picture)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
-            paint(picture, Some(image.upcast_ref()));
+        if let Some((_, preview)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
+            preview.set_locked(false);
+            paint(&preview.picture, Some(image.upcast_ref()));
         }
     }
 
-    fn card(&self, kind: Kind, card: &Card, picture: &gtk::Picture) -> gtk::Overlay {
+    /// Pone un candado en vez de la miniatura, en un documento con contraseña. `set_preview` lo quita.
+    pub fn set_locked(&self, kind: Kind, id: &str) {
+        if let Some((_, preview)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
+            paint(&preview.picture, None);
+            preview.set_locked(true);
+        }
+    }
+
+    fn card(&self, kind: Kind, card: &Card, preview: &Preview) -> gtk::Overlay {
         let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(5).build();
-        content.append(picture);
+        content.append(&preview.root);
         let label = |text: &str, lines: i32| {
             // Llena el ancho de la miniatura y nunca pide más.
             gtk::Label::builder()
@@ -163,6 +187,16 @@ impl Start {
             overlay.add_overlay(&discard);
         }
         overlay
+    }
+}
+
+impl Preview {
+    fn set_locked(&self, locked: bool) {
+        self.lock.set_visible(locked);
+        // El botón ya tiene su nombre; esto se lee después.
+        if let Some(button) = self.root.ancestor(gtk::Button::static_type()) {
+            button.update_property(&[gtk::accessible::Property::Description(if locked { text("Password Protected") } else { "" })]);
+        }
     }
 }
 

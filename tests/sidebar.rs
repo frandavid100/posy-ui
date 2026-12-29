@@ -173,6 +173,17 @@ fn home(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
     sidebar.start.set_preview(start::Kind::Template, "/t/a.xltx", &image);
     settle();
     assert!(root.measure(gtk::Orientation::Horizontal, -1).0 <= 240);
+    // El candado se queda al cambiar la lista y se va cuando hay miniatura.
+    let locks = || find(root, &|w| w.has_css_class("posy-lock") && w.is_mapped()).is_some();
+    assert!(!locks());
+    sidebar.start.set_locked(start::Kind::Recovery, "7");
+    sidebar.start.set(start::Kind::Recovery, vec![card("8", "Other"), card("7", "Notes")]);
+    settle();
+    assert!(locks());
+    sidebar.start.set_preview(start::Kind::Recovery, "7", &image);
+    sidebar.start.set(start::Kind::Recovery, vec![card("7", "Notes")]);
+    settle();
+    assert!(!locks());
     tip(root, "Notes").emit_clicked();
     tip(root, "Budget").emit_clicked();
     tip(root, "Open Templates Folder").emit_clicked();
