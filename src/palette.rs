@@ -4,13 +4,13 @@
 //! Un color del tema se da por su sitio, no por su valor, para que el documento lo guarde ligado
 //! al tema y cambie con él. El selector de GTK no sabe hacerlo: solo devuelve el valor.
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     rc::Rc,
 };
 
 use gtk::{gdk, glib, prelude::*};
 
-use crate::{i18n::text, style};
+use crate::{i18n::text, menu::refresh_around, style};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Color {
@@ -27,15 +27,28 @@ pub type Theme = [gdk::RGBA; 10];
 /// El tamaño de cada muestra. GTK las hace de 48 × 32, y el menú no cabría en una ventana estrecha.
 const SWATCH: (i32, i32) = (28, 24);
 
+/// Se rellena la primera vez que se va a ver: el selector de GTK tarda, y una app puede tener muchas
+/// paletas que nadie abre.
 #[derive(Clone)]
 pub struct Palette {
     pub root: gtk::Box,
+    state: Rc<State>,
+}
+
+struct State {
+    none: Option<String>,
+    pick: Rc<dyn Fn(Color)>,
+    theme: Rc<RefCell<Theme>>,
+    current: Rc<Current>,
+    parts: OnceCell<Parts>,
+}
+
+struct Parts {
+    chooser: gtk::Widget,
     /// Las muestras del tema, con su botón.
     areas: Vec<(gtk::Button, gtk::DrawingArea)>,
     /// La señal de la opción sin color.
     clear: Option<(gtk::Button, gtk::Image)>,
-    theme: Rc<RefCell<Theme>>,
-    current: Rc<Current>,
 }
 
 /// El color de lo que está seleccionado en el documento.
@@ -50,31 +63,82 @@ impl Palette {
     /// `none` es el nombre de la opción sin color, o `None` si no la hay. Al elegir, el menú que la contiene se cierra.
     pub fn new<'a>(none: impl Into<Option<&'a str>>, pick: impl Fn(Color) + 'static) -> Self {
         style::install();
-        let pick: Rc<dyn Fn(Color)> = Rc::new(pick);
+        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-palette"]).build();
+        let state = Rc::new(State {
+            none: none.into().map(str::to_owned),
+            pick: Rc::new(pick),
+            theme: Rc::new(RefCell::new([gdk::RGBA::WHITE; 10])),
+            current: Rc::default(),
+            parts: OnceCell::new(),
+        });
+        // Un menú se realiza justo antes de medirse por primera vez. Si se esperase a ver la paleta,
+        // el menú cambiaría de ancho al entrar en su submenú.
+        let ready = state.clone();
+        root.connect_root_notify(move |root| {
+            if ready.parts.get().is_some() || root.root().is_none() {
+                return;
+            }
+            let Some(menu) = root.ancestor(gtk::Popover::static_type()) else { return };
+            if menu.is_realized() {
+                return ready.build(root);
+            }
+            let (ready, root) = (ready.clone(), root.downgrade());
+            menu.connect_realize(move |_| {
+                if let Some(root) = root.upgrade() {
+                    ready.build(&root);
+                }
+            });
+        });
+        // Fuera de un menú, o si ha llegado a él de otra forma.
+        let ready = state.clone();
+        root.connect_map(move |root| ready.build(root));
+        Self { root, state }
+    }
+
+    /// Los colores del documento abierto. Se puede llamar cada vez: si no cambian, no hace nada.
+    pub fn set_theme(&self, theme: &Theme) {
+        if self.state.theme.replace(*theme) != *theme
+            && let Some(parts) = self.state.parts.get()
+        {
+            parts.areas.iter().for_each(|(_, area)| area.queue_draw());
+        }
+    }
+
+    /// El color de la selección, para marcarlo. Con `None`, o si no se llama, no se marca ninguno.
+    /// Uno fijo se marca solo en el selector estándar, aunque coincida con uno del tema.
+    pub fn set_current(&self, color: Option<Color>) {
+        self.state.current.color.set(color);
+        self.state.show_current();
+    }
+}
+
+impl State {
+    fn build(&self, root: &gtk::Box) {
+        if self.parts.get().is_some() {
+            return;
+        }
         let choose = |button: &gtk::Button, color: Color| {
-            let pick = pick.clone();
+            let pick = self.pick.clone();
             button.connect_clicked(move |button| {
                 close(button);
                 pick(color);
             });
         };
-        let theme = Rc::new(RefCell::new([gdk::RGBA::WHITE; 10]));
-        let current = Rc::new(Current::default());
         let mut areas = Vec::new();
         let row = gtk::Box::builder().homogeneous(true).css_classes(["posy-theme"]).build();
-        for index in 0..theme.borrow().len() {
-            let (colors, state) = (theme.clone(), current.clone());
+        for index in 0..self.theme.borrow().len() {
+            let (colors, state) = (self.theme.clone(), self.current.clone());
             let (button, area) = swatch(&name(index), move || (colors.borrow()[index], state.color.get() == Some(Color::Theme(index))));
             choose(&button, Color::Theme(index));
             row.append(&button);
             areas.push((button, area));
         }
         let caption = gtk::Label::builder().label(text("Theme Colors")).xalign(0.0).css_classes(["posy-title"]).build();
-        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-palette"]).build();
-        root.append(&standard(pick.clone(), current.clone()));
+        let chooser = standard(self.pick.clone(), self.current.clone()).upcast::<gtk::Widget>();
+        root.append(&chooser);
         root.append(&caption);
         root.append(&row);
-        let clear = none.into().map(|none| {
+        let clear = self.none.as_deref().map(|none| {
             let check = gtk::Image::builder().icon_name("object-select-symbolic").visible(false).build();
             // El nombre no se mueve al aparecer la señal.
             let line = gtk::CenterBox::new();
@@ -86,34 +150,25 @@ impl Palette {
             root.append(&clear);
             (clear, check)
         });
-        let palette = Self { root, areas, clear, theme, current };
-        palette.set_current(None);
-        palette
+        let _ = self.parts.set(Parts { chooser, areas, clear });
+        self.show_current();
+        // Vacía parecía no tener nada que usar, y su submenú podía estar en gris.
+        refresh_around(root);
     }
 
-    /// Los colores del documento abierto. Se puede llamar cada vez: si no cambian, no hace nada.
-    pub fn set_theme(&self, theme: &Theme) {
-        if self.theme.replace(*theme) != *theme {
-            self.areas.iter().for_each(|(_, area)| area.queue_draw());
-        }
-    }
-
-    /// El color de la selección, para marcarlo. Con `None`, o si no se llama, no se marca ninguno.
-    /// Uno fijo se marca solo en el selector estándar, aunque coincida con uno del tema.
-    pub fn set_current(&self, color: Option<Color>) {
-        self.current.color.set(color);
-        if let Some(chooser) = self.root.first_child() {
-            mark(&chooser, &self.current);
-        }
+    fn show_current(&self) {
+        let Some(parts) = self.parts.get() else { return };
+        let color = self.current.color.get();
+        mark(&parts.chooser, &self.current);
         let check = |button: &gtk::Button, on| {
             let state = if on { gtk::AccessibleTristate::True } else { gtk::AccessibleTristate::False };
             button.update_state(&[gtk::accessible::State::Checked(state)]);
         };
-        for (index, (button, area)) in self.areas.iter().enumerate() {
+        for (index, (button, area)) in parts.areas.iter().enumerate() {
             check(button, color == Some(Color::Theme(index)));
             area.queue_draw();
         }
-        if let Some((button, image)) = &self.clear {
+        if let Some((button, image)) = &parts.clear {
             check(button, color == Some(Color::None));
             image.set_visible(color == Some(Color::None));
         }
