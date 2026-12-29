@@ -23,13 +23,13 @@ pub enum Placement {
 }
 
 pub struct Tool {
-    id: &'static str,
-    icon: &'static str,
-    label: String,
+    pub(crate) id: &'static str,
+    pub(crate) icon: &'static str,
+    pub(crate) label: String,
     widget: gtk::Widget,
-    placement: Cell<Placement>,
+    pub(crate) placement: Cell<Placement>,
     subject: Option<&'static str>,
-    only: bool,
+    pub(crate) only: bool,
 }
 
 impl Tool {
@@ -83,8 +83,10 @@ impl Tool {
 
 /// Herramientas que van juntas, separadas del resto por una línea. El título se ve en ⋮.
 pub struct Group {
-    title: String,
-    tools: Vec<Tool>,
+    pub(crate) title: String,
+    pub(crate) tools: Vec<Tool>,
+    /// El orden en la barra, que puede cambiar quien usa la app.
+    pub(crate) order: RefCell<Vec<usize>>,
     content: gtk::Box,
     separator: gtk::Separator,
 }
@@ -93,7 +95,12 @@ impl Group {
     pub fn new(title: &str, tools: Vec<Tool>) -> Self {
         let content = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
         tools.iter().for_each(|tool| content.append(&tool.widget));
-        Self { title: title.into(), tools, content, separator: gtk::Separator::new(gtk::Orientation::Vertical) }
+        let order = RefCell::new((0..tools.len()).collect());
+        Self { title: title.into(), tools, order, content, separator: gtk::Separator::new(gtk::Orientation::Vertical) }
+    }
+
+    pub(crate) fn ordered(&self) -> Vec<&Tool> {
+        self.order.borrow().iter().map(|index| &self.tools[*index]).collect()
     }
 }
 
@@ -105,10 +112,12 @@ const WIDTH: i32 = 240;
 /// Lo que ocupan fuera de ⋮ la barra, la flecha y un margen.
 const AROUND: i32 = 80;
 
+pub(crate) type Save = Rc<dyn Fn(&str)>;
+
 /// La app la guarda mientras exista su ventana.
 pub struct Toolbar {
     pub root: gtk::Widget,
-    groups: Vec<Group>,
+    pub(crate) groups: Vec<Group>,
     /// Lo que va a la derecha, como el resumen de la selección de Stem.
     end: Option<Tool>,
     end_wanted: Cell<bool>,
@@ -122,6 +131,8 @@ pub struct Toolbar {
     /// Se está pasando de ⋮ al menú de una herramienta.
     lending: Cell<bool>,
     closed: RefCell<Vec<Rc<dyn Fn()>>>,
+    /// Guarda lo que se elija en «Personalizar la barra». Sin él, no se ofrece.
+    pub(crate) save: RefCell<Option<Save>>,
 }
 
 impl Toolbar {
@@ -190,6 +201,7 @@ impl Toolbar {
             subject: Cell::new(None),
             lending: Cell::new(false),
             closed: RefCell::default(),
+            save: RefCell::default(),
         });
         let weak = Rc::downgrade(&bar);
         ruler.connect_resize(move |_, width, _| {
@@ -260,8 +272,8 @@ impl Toolbar {
         self.closed.borrow_mut().push(Rc::new(run));
     }
 
-    fn tools(&self) -> impl Iterator<Item = &Tool> {
-        self.groups.iter().flat_map(|group| &group.tools)
+    pub(crate) fn tools(&self) -> impl Iterator<Item = &Tool> {
+        self.groups.iter().flat_map(|group| group.ordered())
     }
 
     fn own(&self, tool: &Tool) -> bool {
@@ -277,7 +289,7 @@ impl Toolbar {
         }
     }
 
-    fn layout(&self) {
+    pub(crate) fn layout(&self) {
         if self.width.get() == 0 {
             return;
         }
@@ -319,7 +331,7 @@ impl Toolbar {
         }
         let mut before = false;
         for group in &self.groups {
-            let mut order: Vec<&Tool> = group.tools.iter().collect();
+            let mut order = group.ordered();
             order.sort_by_key(|tool| !self.own(tool));
             let mut previous: Option<&gtk::Widget> = None;
             let mut any = false;
@@ -334,7 +346,7 @@ impl Toolbar {
             group.separator.set_visible(any && before);
             before |= any;
         }
-        self.more.set_visible(self.end_waits() || self.tools().any(|tool| self.waits(tool)));
+        self.more.set_visible(self.save.borrow().is_some() || self.end_waits() || self.tools().any(|tool| self.waits(tool)));
     }
 
     fn waits(&self, tool: &Tool) -> bool {
@@ -355,7 +367,7 @@ impl Toolbar {
             self.list.remove(&child);
         }
         for group in &self.groups {
-            let waiting: Vec<_> = group.tools.iter().filter(|tool| self.waits(tool)).collect();
+            let waiting: Vec<_> = group.ordered().into_iter().filter(|tool| self.waits(tool)).collect();
             if waiting.is_empty() {
                 continue;
             }
@@ -368,6 +380,21 @@ impl Toolbar {
         if let Some(end) = self.end.as_ref().filter(|_| self.end_waits()) {
             self.section();
             self.list.append(&self.row(end));
+        }
+        if self.save.borrow().is_some() {
+            self.section();
+            let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+            line.append(&gtk::Image::from_icon_name("emblem-system-symbolic"));
+            line.append(&gtk::Label::builder().label(text("Customize Toolbar…")).xalign(0.0).hexpand(true).build());
+            let row = gtk::Button::builder().child(&line).css_classes(["flat", "posy-row"]).build();
+            let weak = Rc::downgrade(self);
+            row.connect_clicked(move |_| {
+                if let Some(bar) = weak.upgrade() {
+                    bar.menu.popdown();
+                    bar.customize(&bar.root);
+                }
+            });
+            self.list.append(&row);
         }
     }
 

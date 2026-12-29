@@ -18,6 +18,8 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 .posy-palette .posy-row { padding: 6px 10px; min-height: 24px; font-weight: normal; border-radius: 6px; }
 /* Sitio para la sombra de la lista, que la zona que se desplaza recorta. */
 .posy-list { margin: 3px; }
+.posy-drop-before { box-shadow: inset 0 2px @accent_color; }
+.posy-drop-after { box-shadow: inset 0 -2px @accent_color; }
 .posy-bar { padding: 6px; }
 .posy-bar separator { margin: 6px 3px; }
 .posy-menu .posy-caption { padding: 6px 10px 2px; }
@@ -68,6 +70,16 @@ pub(crate) fn install() {
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);
     gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
+/// Una fila con un nombre cualquiera, que puede llevar `&` o `<`. Los textos van después de crearla:
+/// si no, libadwaita los lee una vez como si fueran marcas.
+pub(crate) fn plain_row(title: &str, subtitle: &str) -> adw::ActionRow {
+    use adw::prelude::*;
+    let row = adw::ActionRow::builder().use_markup(false).title_lines(2).subtitle_lines(2).build();
+    row.set_title(title);
+    row.set_subtitle(subtitle);
+    row
 }
 
 /// Un aviso breve en el sitio de una lista vacía.

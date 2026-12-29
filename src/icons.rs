@@ -13,6 +13,7 @@ pub const MERGE: &str = "posy-merge-symbolic";
 /// De GNOME, como en Leaf. No lleva flecha, porque su menú también cambia la imagen.
 pub const IMAGE: &str = "image-x-generic-symbolic";
 pub const IMAGE_POSITION: &str = "posy-image-position-symbolic";
+pub const CHART: &str = "posy-chart-symbolic";
 pub const SHAPE: &str = "posy-shape-symbolic";
 pub const LINK: &str = "posy-link-symbolic";
 pub const ALIGN_TOP: &str = "posy-align-top-symbolic";

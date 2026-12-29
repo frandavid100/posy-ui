@@ -212,3 +212,36 @@ msgstr "Prueba con otra búsqueda"
 
 msgid "{count} results. The first {shown} are listed."
 msgstr "{count} resultados. Se ven los {shown} primeros."
+
+msgid "Customize Toolbar…"
+msgstr "Personalizar la barra…"
+
+msgid "Customize Toolbar"
+msgstr "Personalizar la barra"
+
+msgid "Each tool is always in the toolbar, only if there is room, or in More Options. Drag the tools to change their order."
+msgstr "Cada herramienta está siempre en la barra, solo si hay sitio, o en más opciones. Arrástralas para cambiar el orden."
+
+msgid "Always in the Toolbar"
+msgstr "Siempre en la barra"
+
+msgid "If There Is Room"
+msgstr "Si hay sitio"
+
+msgid "In More Options"
+msgstr "En más opciones"
+
+msgid "Placement of {label}"
+msgstr "Posición de {label}"
+
+msgid "Drag, or press Alt+Up or Alt+Down, to change the order"
+msgstr "Arrastra, o pulsa Alt+Arriba o Alt+Abajo, para cambiar el orden"
+
+msgid "Repeat Last Action"
+msgstr "Repetir última acción"
+
+msgid "Repeat History"
+msgstr "Historial de repetición"
+
+msgid "Unsupported Parts"
+msgstr "Partes no compatibles"

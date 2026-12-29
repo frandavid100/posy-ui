@@ -38,11 +38,13 @@ fn palette() {
     fill.set_current(Some(Color::Fixed(red)));
     assert_eq!(marked(fill.root.upcast_ref()), [red]);
 
-    // Un color que no está en el selector, uno del tema o ninguno: sin marca ni muestras nuevas.
+    // Un color que no está en el selector, uno del tema o ninguno: ahí, sin marca ni muestras nuevas.
     for color in [Some(Color::Fixed(gdk::RGBA::parse("#123456").unwrap())), Some(Color::Theme(4)), Some(Color::None), None] {
         fill.set_current(Some(Color::Fixed(blue)));
         fill.set_current(color);
         assert!(marked(fill.root.upcast_ref()).is_empty());
+        let check = common::find(fill.root.upcast_ref(), &|w| w.downcast_ref::<gtk::Image>().is_some_and(|i| i.icon_name().as_deref() == Some("object-select-symbolic")));
+        assert_eq!(check.unwrap().is_visible(), color == Some(Color::None), "la opción sin color se marca con su señal");
     }
     fill.set_current(Some(Color::Fixed(red)));
     window.set_visible(false);

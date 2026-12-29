@@ -222,7 +222,7 @@ fn fill_start(sidebar: &Rc<Sidebar>, petal: bool) {
 
 fn fill_outline(sidebar: &Sidebar, petal: bool, names: &[&str; 4]) {
     let item = |label: &str, icon, level, kind| Item { id: format!("{level} {label}"), label: label.into(), icon, level, kind };
-    let chart = Some("stem-chart-symbolic");
+    let chart = Some(posy_ui::icons::CHART);
     if petal {
         sidebar.outline.set_kinds(&["Títulos", "Tablas", "Imágenes"]);
         sidebar.outline.set(vec![

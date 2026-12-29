@@ -53,7 +53,15 @@ bar.follow(Some("table")); // al cambiar la selección
 
 - `of` pone la herramienta delante cuando se selecciona su elemento; `only_of` la enseña solo entonces.
 - El segundo argumento de `Toolbar::new` va a la derecha, como el resumen de la selección de Stem.
-- `set_placement` cambia el sitio de una herramienta. Falta la ventana para que lo elija el usuario.
+- `set_customizable` añade a ⋮ «Personalizar la barra…», donde se eligen el sitio y el orden:
+
+  ```rust
+  bar.set_customizable(&settings.string("toolbar"), |now| settings.set_string("toolbar", now));
+  ```
+
+  La app solo guarda el texto. El cambio se ve en todas sus ventanas a la vez, y las herramientas que
+  salen con su elemento (`only_of`) no se colocan. `customize` abre la ventana desde otro sitio.
+- `set_placement` cambia el sitio de una herramienta desde la app, sin guardarlo.
 - `connect_more_closed` avisa al cerrarse «Más opciones», para devolver el foco al documento.
 - La app guarda el `Toolbar` mientras exista la ventana.
 - Las herramientas en «Más opciones» necesitan icono y nombre.
@@ -73,8 +81,8 @@ palette.set_theme(&colors); // al abrir un documento o cambiar su tema
 palette.set_current(Some(Color::Fixed(rgba))); // al cambiar la selección o abrir el menú
 ```
 
-- `set_current` marca el color de la selección si está en el selector estándar. Los del tema y la
-  opción sin color no llevan marca todavía. Si no se llama, no se marca ninguno.
+- `set_current` marca el color de la selección: uno estándar, uno del tema o la opción sin color. Uno
+  fijo no se marca en el tema aunque coincida. Si no se llama, no se marca ninguno.
 - Sin opción sin color, `Palette::new(None, …)`.
 - Orden de los colores del tema: fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis.
 - En GridCraft, el índice se pasa tal cual en `theme`; en DeckCraft es el nombre: `bg1`, `tx1`,
@@ -100,7 +108,16 @@ history.set_room_at(&narrowest, Room::Menu); // en el menú del documento
 - La app desactiva `win.undo` y `win.redo` cuando no hay pasos; las listas se ponen en gris con ellos.
 - Los pasos se piden al abrir la lista, y se enseñan hasta 20 filas.
 - Un `None` se junta con el paso que le sigue: así, lo escrito letra a letra sale en una sola fila.
-- Falta «Repetir la última acción», que Leaf ofrece en el botón de rehacer.
+
+Cuando no queda nada que rehacer, el mismo botón puede repetir lo último, como en Leaf:
+
+```rust
+history.set_repeat("win.repeat", move || names(), move |count| repeat(count)); // la más reciente primero
+history.show_repeat(!can_redo && can_repeat); // después de cada cambio
+```
+
+- Solo la app sabe qué se puede repetir: guarda las órdenes de formato, no lo escrito.
+- El atajo, F4, lo pone la app.
 
 ## Zoom
 
@@ -139,7 +156,19 @@ match dialogs::ask_save(&window, "gastos.xlsx").await {
   Si nunca sobrescribe el original, como Petal, no se ofrece «Guardar de todos modos».
 - Al descartar los cambios, la app borra también su copia de recuperación, si la tiene.
 - Al guardar bien no se avisa.
-- El botón de avisos que Leaf tiene en la cabecera no está aquí.
+
+### Aviso en la cabecera
+
+```rust
+let losses = LossesButton::new("win.save-as");
+header.pack_end(&losses.root);
+losses.show(t!("Saving this workbook leaves these parts out:"), &parts); // al abrirlo
+losses.hide(); // al guardar o cambiar de documento
+```
+
+- Está escondido mientras no hay nada que avisar. Es para partes concretas del documento abierto, no
+  para una pérdida que solo es posible.
+- Leaf enseña ahí también lo que otras apps no verán de un ODT. Eso no está en la biblioteca.
 
 ## Iconos
 
