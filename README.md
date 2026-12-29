@@ -116,7 +116,7 @@ zoom.set(88.0); // cuando cambia
 ```
 
 - Las acciones se escriben con su valor: con uno decimal, `win.zoom(100.0)`.
-- − y + no cierran la lista; elegir una opción cierra la lista, pero no el menú.
+- Aumentar y disminuir no cierran la lista; elegir una opción cierra la lista, pero no el menú.
 - La app desactiva `zoom-out` y `zoom-in` al llegar a sus límites.
 
 ## Probar

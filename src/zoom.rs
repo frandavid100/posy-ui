@@ -24,20 +24,15 @@ impl Zoom {
         let popover = gtk::Popover::builder().child(&list).css_classes(["posy-menu"]).build();
 
         // Los dos pasos van primero y no cierran la lista, para poder repetirlos.
-        let value = gtk::Label::builder().xalign(0.0).hexpand(true).css_classes(["numeric"]).build();
-        let current = gtk::Label::builder().hexpand(true).css_classes(["numeric"]).build();
-        value.bind_property("label", &current, "label").sync_create().build();
-        let step = |icon: &str, name: &str, tooltip: &str, action: &str| {
-            let button = gtk::Button::builder().icon_name(icon).tooltip_text(tooltip).css_classes(["flat"]).build();
+        for (name, keys, action) in [(text("Zoom In"), "Ctrl++", more), (text("Zoom Out"), "Ctrl+−", less)] {
+            let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+            content.append(&gtk::Label::builder().label(name).xalign(0.0).hexpand(true).build());
+            content.append(&gtk::Label::builder().label(keys).css_classes(["dim-label"]).build());
+            let button = gtk::Button::builder().child(&content).css_classes(["flat", "posy-row"]).build();
             button.set_detailed_action_name(action);
             button.update_property(&[gtk::accessible::Property::Label(name)]);
-            button
-        };
-        let steps = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        steps.append(&step("list-remove-symbolic", text("Zoom Out"), text("Zoom Out (Ctrl+-)"), less));
-        steps.append(&current);
-        steps.append(&step("list-add-symbolic", text("Zoom In"), text("Zoom In (Ctrl++)"), more));
-        list.append(&steps);
+            list.append(&button);
+        }
 
         let line = || list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         let row = |name: &str, action: &str| {
@@ -59,6 +54,7 @@ impl Zoom {
         line();
         LEVELS.iter().for_each(|percent| row(&format!("{percent} %"), &level(*percent)));
 
+        let value = gtk::Label::builder().xalign(0.0).hexpand(true).css_classes(["numeric"]).build();
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         content.append(&value);
         content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
