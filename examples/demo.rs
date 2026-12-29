@@ -89,6 +89,7 @@ fn text_group(first: Tool) -> Group {
     let always = |id, icon, label: &str, action: &str| Tool::toggle(id, icon, label, action).placed(Placement::Always);
     let size = gtk::SpinButton::with_range(1.0, 409.0, 1.0);
     size.set_value(11.0);
+    size.set_sensitive(std::env::var("SIN_TEXTO").is_err());
     Group::new(
         "Texto",
         vec![

@@ -89,24 +89,34 @@ impl ElementMenu {
             }
         ));
         popover.add_controller(keys);
-        popover.connect_show(glib::clone!(
-            #[weak]
-            scroll,
-            #[weak]
-            header,
-            #[weak]
-            footer,
-            #[weak]
-            stack,
-            move |popover| {
-                footer.set_visible(footer.last_child().is_some_and(|body| body.first_child().is_some()));
-                refresh(&stack);
-                // GTK no abre un menú más alto que el sitio que tiene: se desplaza la parte central.
-                let window = popover.root().map_or(800, |root| root.height());
-                let fixed = [header.upcast_ref::<gtk::Widget>(), footer.upcast_ref()].map(|w| w.measure(gtk::Orientation::Vertical, -1).1);
-                scroll.set_max_content_height((window - AROUND - fixed[0] - fixed[1]).max(MIN_HEIGHT));
-            }
-        ));
+        // Después de los avisos de la app, que puede llenar un submenú al abrirse el menú.
+        popover.connect_local(
+            "show",
+            true,
+            glib::clone!(
+                #[weak]
+                popover,
+                #[weak]
+                scroll,
+                #[weak]
+                header,
+                #[weak]
+                footer,
+                #[weak]
+                stack,
+                #[upgrade_or]
+                None,
+                move |_| {
+                    footer.set_visible(footer.last_child().is_some_and(|body| body.first_child().is_some()));
+                    refresh(&stack);
+                    // GTK no abre un menú más alto que el sitio que tiene: se desplaza la parte central.
+                    let window = popover.root().map_or(800, |root| root.height());
+                    let fixed = [header.upcast_ref::<gtk::Widget>(), footer.upcast_ref()].map(|w| w.measure(gtk::Orientation::Vertical, -1).1);
+                    scroll.set_max_content_height((window - AROUND - fixed[0] - fixed[1]).max(MIN_HEIGHT));
+                    None
+                }
+            ),
+        );
         popover.connect_closed(glib::clone!(
             #[weak]
             stack,
@@ -127,6 +137,12 @@ impl ElementMenu {
         let button = gtk::MenuButton::builder().child(&content).direction(gtk::ArrowType::Up).tooltip_text(&self.title).popover(&self.popover).css_classes(["flat"]).build();
         button.update_property(&[gtk::accessible::Property::Label(&self.title)]);
         button
+    }
+
+    /// Vuelve a mirar qué submenús van en gris. Al abrir el menú y al cambiar una acción ya se hace
+    /// solo; hace falta si la app cambia el contenido de un submenú con el menú abierto.
+    pub fn refresh(&self) {
+        refresh(&self.stack);
     }
 
     /// Los ajustes que no necesitan submenú.

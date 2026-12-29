@@ -28,6 +28,7 @@ bar.append(&menu.button("stem-table-symbolic"));
   cuando no queda nada utilizable dentro.
 - `callback` hace una orden sin acción y `widget` mete cualquier otro control, como una paleta.
 - Los textos los pone la app, ya traducidos.
+- Un submenú se puede llenar en el `connect_show` del menú. Si cambia con el menú abierto, `refresh`.
 - Escape sale primero del submenú y después del menú.
 
 ## Barra inferior
@@ -53,6 +54,7 @@ bar.follow(Some("table")); // al cambiar la selección
 - `of` pone la herramienta delante cuando se selecciona su elemento; `only_of` la enseña solo entonces.
 - El segundo argumento de `Toolbar::new` va a la derecha, como el resumen de la selección de Stem.
 - `set_placement` cambia el sitio de una herramienta. Falta la ventana para que lo elija el usuario.
+- `connect_more_closed` avisa al cerrarse «Más opciones», para devolver el foco al documento.
 - La app guarda el `Toolbar` mientras exista la ventana.
 - Las herramientas en «Más opciones» necesitan icono y nombre.
 
