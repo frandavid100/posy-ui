@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/frandavid100/posy">
+    <file>icons/scalable/actions/posy-align-bottom-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-align-middle-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-align-top-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-comment-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-fill-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-font-size-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-image-position-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-link-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-merge-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-navigation-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-search-options-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-shape-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-table-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-text-symbolic.svg</file>
+    <file>icons/scalable/actions/posy-unsaved-symbolic.svg</file>
+  </gresource>
+</gresources>

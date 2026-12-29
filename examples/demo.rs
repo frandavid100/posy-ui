@@ -10,6 +10,7 @@ use gtk::{gio, glib};
 use posy_ui::{
     Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom,
     dialogs::{self, Unsaved},
+    icons,
 };
 
 fn main() -> glib::ExitCode {
@@ -223,8 +224,8 @@ fn text_group(first: Tool) -> Group {
             always("bold", "format-text-bold-symbolic", "Negrita", "win.bold"),
             always("italic", "format-text-italic-symbolic", "Cursiva", "win.italic"),
             always("underline", "format-text-underline-symbolic", "Subrayado", "win.underline"),
-            Tool::new("size", "font-x-generic-symbolic", "Tamaño de letra", &size),
-            Tool::new("text", "stem-text-color-symbolic", "Texto", &sample("Texto", "stem-text-color-symbolic")),
+            Tool::new("size", icons::FONT_SIZE, "Tamaño de letra", &size),
+            Tool::new("text", icons::TEXT, "Texto", &sample("Texto", icons::TEXT)),
         ],
     )
 }
@@ -260,7 +261,7 @@ fn palette(none: &str) -> gtk::Box {
 fn colors(id: &'static str, name: &str) -> Tool {
     let menu = ElementMenu::new(name);
     menu.home().widget(&palette("Sin relleno"));
-    Tool::menu(id, "stem-fill-symbolic", &menu)
+    Tool::menu(id, icons::FILL, &menu)
 }
 
 fn stem_bar() -> std::rc::Rc<Toolbar> {
@@ -283,16 +284,16 @@ fn stem_bar() -> std::rc::Rc<Toolbar> {
             Group::new(
                 "Elementos",
                 vec![
-                    Tool::menu("table", "stem-table-symbolic", &stem_table()).of("table"),
+                    Tool::menu("table", icons::TABLE, &stem_table()).of("table"),
                     plain("table-style", "stem-table-style-symbolic", "Estilo de tabla").only_of("table"),
                     Tool::toggle("table-total", "stem-table-total-symbolic", "Fila de totales", "win.table-total").only_of("table"),
                     Tool::menu("chart", "stem-chart-symbolic", &chart_menu()).of("chart"),
                     plain("chart-type", "stem-chart-type-symbolic", "Tipo de gráfico").only_of("chart"),
                     Tool::button("chart-swap", "stem-swap-symbolic", "Intercambiar filas y columnas", "win.chart-swap").only_of("chart"),
-                    Tool::menu("image", "insert-image-symbolic", &image_menu()).of("image"),
+                    Tool::menu("image", icons::IMAGE, &image_menu()).of("image"),
                     Tool::button("image-delete", "user-trash-symbolic", "Eliminar imagen", "win.image-delete").only_of("image"),
                     Tool::button("note", "stem-note-symbolic", "Nota…", "win.note").placed(Placement::More),
-                    Tool::button("link", "stem-link-symbolic", "Enlace…", "win.link").placed(Placement::More),
+                    Tool::button("link", icons::LINK, "Enlace…", "win.link").placed(Placement::More),
                 ],
             ),
         ],
@@ -309,13 +310,13 @@ fn petal_bar() -> std::rc::Rc<Toolbar> {
                 "Elementos",
                 vec![
                     Tool::toggle("textbox", "petal-textbox-symbolic", "Cuadro de texto", "win.textbox"),
-                    Tool::menu("image", "insert-image-symbolic", &image_menu()).of("image"),
+                    Tool::menu("image", icons::IMAGE, &image_menu()).of("image"),
                     Tool::button("image-delete", "user-trash-symbolic", "Eliminar imagen", "win.image-delete").only_of("image"),
-                    Tool::menu("shape", "petal-shapes-symbolic", &shape_menu()).of("shape"),
+                    Tool::menu("shape", icons::SHAPE, &shape_menu()).of("shape"),
                     colors("shape-fill", "Relleno").only_of("shape"),
-                    Tool::menu("table", "petal-table-symbolic", &petal_table()).of("table"),
+                    Tool::menu("table", icons::TABLE, &petal_table()).of("table"),
                     colors("cell-color", "Color de celda").only_of("table"),
-                    Tool::button("cells-merge", "stem-merge-symbolic", "Combinar celdas", "win.cells-merge").only_of("table"),
+                    Tool::button("cells-merge", icons::MERGE, "Combinar celdas", "win.cells-merge").only_of("table"),
                     plain("arrange", "petal-arrange-symbolic", "Organizar"),
                 ],
             ),
