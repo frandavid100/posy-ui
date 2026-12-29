@@ -107,20 +107,32 @@ fn plain(id: &'static str, icon: &'static str, label: &str) -> Tool {
 }
 
 /// Los colores del tema de Office, o los de `TEMA`, separados por comas.
-fn palette(none: &str) -> Palette {
+fn palette(none: &str) -> gtk::Box {
+    if std::env::var("PALETA").is_ok_and(|v| v == "gtk") {
+        return gtk_palette(none);
+    }
     let palette = Palette::new(none, |color| match color {
-        Color::Custom(color) => println!("{color}"),
+        Color::Fixed(color) => println!("{color}"),
         color => println!("{color:?}"),
     });
     let theme = std::env::var("TEMA").unwrap_or("#FFFFFF,#000000,#E7E6E6,#44546A,#4472C4,#ED7D31,#A5A5A5,#FFC000,#5B9BD5,#70AD47".into());
     let theme: Vec<_> = theme.split(',').map(|color| gtk::gdk::RGBA::parse(color).unwrap()).collect();
     palette.set_theme(&theme.try_into().unwrap());
-    palette
+    palette.root
+}
+
+/// La alternativa: el selector de GTK dentro del menú, como en Leaf.
+#[allow(deprecated)]
+fn gtk_palette(none: &str) -> gtk::Box {
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    content.append(&gtk::ColorChooserWidget::builder().use_alpha(false).build());
+    content.append(&gtk::Button::builder().label(none).css_classes(["flat", "posy-row"]).build());
+    content
 }
 
 fn colors(id: &'static str, name: &str) -> Tool {
     let menu = ElementMenu::new(name);
-    menu.home().widget(&palette("Sin relleno").root);
+    menu.home().widget(&palette("Sin relleno"));
     Tool::menu(id, "stem-fill-symbolic", &menu)
 }
 
@@ -234,7 +246,7 @@ fn petal_table() -> ElementMenu {
     rows.command("Insertar columna a la derecha", "win.table-column-right");
     rows.command("Eliminar fila", "win.table-row-delete");
     rows.command("Eliminar columna", "win.table-column-delete");
-    menu.submenu("Color de celda").widget(&palette("Sin relleno").root);
+    menu.submenu("Color de celda").widget(&palette("Sin relleno"));
     menu.home().switch("Fila de encabezado", "win.table-header");
     menu.home().switch("Filas alternas", "win.table-banded");
     menu.home().command("Combinar celdas", "win.cells-merge");
@@ -266,8 +278,8 @@ fn image_menu() -> ElementMenu {
 
 fn shape_menu() -> ElementMenu {
     let menu = ElementMenu::new("Forma");
-    menu.submenu("Relleno").widget(&palette("Sin relleno").root);
-    menu.submenu("Contorno").widget(&palette("Sin contorno").root);
+    menu.submenu("Relleno").widget(&palette("Sin relleno"));
+    menu.submenu("Contorno").widget(&palette("Sin contorno"));
     menu.home().command("Eliminar forma", "win.shape-delete");
     menu.insert().command("Insertar rectángulo", "win.insert");
     menu.insert().command("Insertar elipse", "win.insert");
