@@ -250,8 +250,10 @@ sidebar.set_search(&search.root);
   está viendo. Tras reemplazar uno, la pieza elige el siguiente y manda `Act::Go`.
 - `Hit::group` reúne los resultados bajo un título, como los de cada hoja. En Petal va vacío.
 - `search::first` busca el texto dentro de una celda, para resaltarlo.
-- Si el motor busca en los valores pero reemplaza en las fórmulas, como GridCraft, hay que buscar en
-  las fórmulas cuando `query.replacing` es cierto. Si no, cambiaría celdas que no están en la lista.
+- «Reemplazar todo» solo debe tocar lo que está en la lista. Con GridCraft no sirve pasar la orden a
+  `edit.replace`: `edit.find` mira el texto con formato («1.290,00 €») y `edit.replace`, el valor
+  guardado («1290»), también con `lookIn: formulas`. Cambiaría celdas que no se han listado. Hay que
+  buscar en el texto que se edita y escribir solo en las celdas de la lista, en un paso que se deshaga.
 
 ## Atajos de teclado
 
