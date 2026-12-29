@@ -52,9 +52,40 @@ fn sidebar() {
     review(&sidebar, &root);
     reveal(&sidebar, &window);
     long(&sidebar, &window);
+    titles(&sidebar);
 }
 
 /// Una lista larga se llena poco a poco, y lo que no cambia sigue siendo la misma tarjeta.
+/// Con los botones de la ventana a la izquierda, como en Mac, caben todos los títulos sin cortarse y
+/// el panel no cambia de ancho. Con ellos a la derecha, sigue en los 240 de las apps.
+fn titles(sidebar: &Sidebar) {
+    let settings = gtk::Settings::default().unwrap();
+    let before = settings.gtk_decoration_layout();
+    let title = sidebar.header.title_widget().unwrap();
+    let buttons = [gtk::Button::from_icon_name("edit-find-symbolic"), gtk::Button::from_icon_name("open-menu-symbolic")];
+    sidebar.header.pack_start(&buttons[0]);
+    sidebar.header.pack_end(&buttons[1]);
+    for (layout, left) in [("close,minimize,maximize:", true), (":minimize,maximize,close", false), ("menu:close", false)] {
+        settings.set_gtk_decoration_layout(Some(layout));
+        let mut widths = vec![];
+        for view in [View::Start, View::Pages, View::Outline, View::Review, View::Search] {
+            sidebar.show(view);
+            settle();
+            let shown = title.downcast_ref::<gtk::Stack>().unwrap().visible_child().and_downcast::<gtk::Label>().unwrap();
+            assert!(!shown.layout().is_ellipsized() && shown.width() >= shown.layout().pixel_size().0, "{layout} {view:?}");
+            widths.push(sidebar.header.width());
+        }
+        if left {
+            assert!(widths.iter().all(|width| *width == widths[0]), "{widths:?}");
+        }
+        assert_eq!(title.property::<bool>("hhomogeneous"), left);
+    }
+    settings.set_gtk_decoration_layout(before.as_deref());
+    buttons.iter().for_each(|button| sidebar.header.remove(button));
+    sidebar.show(View::Pages);
+    settle();
+}
+
 fn long(sidebar: &Sidebar, window: &adw::Window) {
     let finding = |i: usize| Finding { id: format!("n{i}"), title: format!("Aviso {i}"), actions: vec![("fix", "Fix".into())], ..Default::default() };
     let cards = || {

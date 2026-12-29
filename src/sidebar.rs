@@ -37,7 +37,7 @@ type Changed = RefCell<Vec<Rc<dyn Fn(View)>>>;
 
 struct State {
     stack: gtk::Stack,
-    title: gtk::Label,
+    title: gtk::Stack,
     choice: gtk::DropDown,
     tabs: [gtk::ToggleButton; 2],
     footer: gtk::Stack,
@@ -59,7 +59,17 @@ impl Sidebar {
     /// `pages` es el nombre de las miniaturas, ya traducido: «Hojas» o «Diapositivas».
     pub fn new(pages: &str) -> Self {
         style::install();
-        let title = gtk::Label::builder().css_classes(["title"]).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        // Sin puntos suspensivos: si los botones de la ventana van a este lado, como en Mac, el panel
+        // se ensancha lo justo. Entonces la pila guarda además el sitio del título más largo, para que
+        // el panel no cambie de ancho al pasar de una vista a otra.
+        let title = gtk::Stack::builder().transition_type(gtk::StackTransitionType::None).build();
+        if let Some(settings) = gtk::Settings::default() {
+            let left = |_: &glib::Binding, layout: Option<String>| Some(layout.is_some_and(|layout| buttons_at_start(&layout)));
+            settings.bind_property("gtk-decoration-layout", &title, "hhomogeneous").transform_to(left).sync_create().build();
+        }
+        for name in ["Start", "Navigation", "Review", "Search"] {
+            title.add_named(&gtk::Label::builder().label(text(name)).css_classes(["title"]).build(), Some(name));
+        }
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         let start = Start::new();
         let outline = Outline::new();
@@ -235,7 +245,7 @@ impl State {
             View::Search => ("search", "Search"),
         };
         self.stack.set_visible_child_name(page);
-        self.title.set_label(text(title));
+        self.title.set_visible_child_name(title);
         self.footer.set_visible_child_name(if self.starting.get() { "start" } else { "navigation" });
         self.add.set_visible(view == View::Pages && self.add.first_child().is_some());
         self.compare.set_visible(view == View::Review);
@@ -247,6 +257,11 @@ impl State {
             changed.iter().for_each(|run| run(view));
         }
     }
+}
+
+/// Si cerrar, minimizar o maximizar van al principio de la cabecera: antes de los dos puntos.
+fn buttons_at_start(layout: &str) -> bool {
+    layout.split(':').next().is_some_and(|start| start.split(',').any(|button| ["close", "minimize", "maximize"].contains(&button.trim())))
 }
 
 fn chooser(choice: &gtk::DropDown) -> gtk::Box {

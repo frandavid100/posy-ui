@@ -225,6 +225,8 @@ split.set_sidebar(Some(&sidebar.root)); // de 240 px, como en Leaf
 ```
 
 - El panel desplaza las miniaturas: la app le da la lista, sin `ScrolledWindow`.
+- El título no se corta. Si los botones de la ventana van a la izquierda, como en Mac, el panel pasa lo
+  justo del ancho que le dé la app; con ellos a la derecha no cambia.
 - La app guarda el `Sidebar` mientras exista la ventana o la pestaña.
 
 ### Inicio
