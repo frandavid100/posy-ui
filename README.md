@@ -56,6 +56,25 @@ bar.follow(Some("table")); // al cambiar la selección
 - La app guarda el `Toolbar` mientras exista la ventana.
 - Las herramientas en «Más opciones» necesitan icono y nombre.
 
+## Paleta de colores
+
+Los diez colores del tema con sus tonos, una opción sin color y «Otro color…».
+
+```rust
+let palette = Palette::new("Sin relleno", |color| match color {
+    Color::None => …,
+    Color::Theme { index, tint } => …, // ligado al tema del documento
+    Color::Custom(rgba) => …,
+});
+menu.submenu("Color de celda").widget(&palette.root);
+palette.set_theme(&colors); // al abrir un documento o cambiar su tema
+```
+
+- Orden de los colores: fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis.
+- En GridCraft, `index` y `tint` se pasan tal cual: `{"theme": index, "tint": tint}`.
+- En DeckCraft son `{"scheme": nombre, "lumMod": (1 - |tint|) × 100000}` y, si `tint` es positivo,
+  además `"lumOff": tint × 100000`.
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.

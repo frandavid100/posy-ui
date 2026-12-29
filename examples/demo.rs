@@ -2,7 +2,7 @@
 //! `cargo run --example demo` enseña los de Stem; con `APP=petal`, los de Petal.
 use adw::prelude::*;
 use gtk::{gio, glib};
-use posy_ui::{ElementMenu, Group, Placement, Tool, Toolbar};
+use posy_ui::{Color, ElementMenu, Group, Palette, Placement, Tool, Toolbar};
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("io.github.frandavid100.posy.demo").flags(gio::ApplicationFlags::NON_UNIQUE).build();
@@ -106,6 +106,24 @@ fn plain(id: &'static str, icon: &'static str, label: &str) -> Tool {
     Tool::new(id, icon, label, &sample(label, icon))
 }
 
+/// Los colores del tema de Office, o los de `TEMA`, separados por comas.
+fn palette(none: &str) -> Palette {
+    let palette = Palette::new(none, |color| match color {
+        Color::Custom(color) => println!("{color}"),
+        color => println!("{color:?}"),
+    });
+    let theme = std::env::var("TEMA").unwrap_or("#FFFFFF,#000000,#E7E6E6,#44546A,#4472C4,#ED7D31,#A5A5A5,#FFC000,#5B9BD5,#70AD47".into());
+    let theme: Vec<_> = theme.split(',').map(|color| gtk::gdk::RGBA::parse(color).unwrap()).collect();
+    palette.set_theme(&theme.try_into().unwrap());
+    palette
+}
+
+fn colors(id: &'static str, name: &str) -> Tool {
+    let menu = ElementMenu::new(name);
+    menu.home().widget(&palette("Sin relleno").root);
+    Tool::menu(id, "stem-fill-symbolic", &menu)
+}
+
 fn stem_bar() -> std::rc::Rc<Toolbar> {
     let summary = gtk::MenuButton::builder().child(&gtk::Label::new(Some("Suma: 265"))).direction(gtk::ArrowType::Up).css_classes(["flat"]).width_request(110).build();
     let menu = ElementMenu::new("Resumen de la selección");
@@ -117,7 +135,7 @@ fn stem_bar() -> std::rc::Rc<Toolbar> {
             Group::new(
                 "Celdas",
                 vec![
-                    plain("fill", "stem-fill-symbolic", "Color de relleno"),
+                    colors("fill", "Color de relleno"),
                     plain("borders", "stem-borders-symbolic", "Bordes"),
                     plain("align", "format-justify-left-symbolic", "Alineación"),
                     plain("functions", "stem-sum-symbolic", "Funciones"),
@@ -155,9 +173,9 @@ fn petal_bar() -> std::rc::Rc<Toolbar> {
                     Tool::menu("image", "insert-image-symbolic", &image_menu()).of("image"),
                     Tool::button("image-delete", "user-trash-symbolic", "Eliminar imagen", "win.image-delete").only_of("image"),
                     Tool::menu("shape", "petal-shapes-symbolic", &shape_menu()).of("shape"),
-                    plain("shape-fill", "stem-fill-symbolic", "Relleno").only_of("shape"),
+                    colors("shape-fill", "Relleno").only_of("shape"),
                     Tool::menu("table", "petal-table-symbolic", &petal_table()).of("table"),
-                    plain("cell-color", "stem-fill-symbolic", "Color de celda").only_of("table"),
+                    colors("cell-color", "Color de celda").only_of("table"),
                     Tool::button("cells-merge", "stem-merge-symbolic", "Combinar celdas", "win.cells-merge").only_of("table"),
                     plain("arrange", "petal-arrange-symbolic", "Organizar"),
                 ],
@@ -216,7 +234,7 @@ fn petal_table() -> ElementMenu {
     rows.command("Insertar columna a la derecha", "win.table-column-right");
     rows.command("Eliminar fila", "win.table-row-delete");
     rows.command("Eliminar columna", "win.table-column-delete");
-    menu.submenu("Color de celda").command("Sin relleno", "win.cell-color");
+    menu.submenu("Color de celda").widget(&palette("Sin relleno").root);
     menu.home().switch("Fila de encabezado", "win.table-header");
     menu.home().switch("Filas alternas", "win.table-banded");
     menu.home().command("Combinar celdas", "win.cells-merge");
@@ -248,8 +266,8 @@ fn image_menu() -> ElementMenu {
 
 fn shape_menu() -> ElementMenu {
     let menu = ElementMenu::new("Forma");
-    menu.submenu("Relleno").command("Sin relleno", "win.shape-fill");
-    menu.submenu("Contorno").command("Sin contorno", "win.shape-outline");
+    menu.submenu("Relleno").widget(&palette("Sin relleno").root);
+    menu.submenu("Contorno").widget(&palette("Sin contorno").root);
     menu.home().command("Eliminar forma", "win.shape-delete");
     menu.insert().command("Insertar rectángulo", "win.insert");
     menu.insert().command("Insertar elipse", "win.insert");

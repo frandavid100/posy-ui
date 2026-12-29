@@ -5,6 +5,12 @@ pub(crate) fn text(id: &'static str) -> &'static str {
     match id {
         "Back" if spanish => "Atrás",
         "More Options" if spanish => "Más opciones",
+        "Other Color…" if spanish => "Otro color…",
+        "Background" if spanish => "Fondo",
+        "Text" if spanish => "Texto",
+        "Accent" if spanish => "Énfasis",
+        "lighter" if spanish => "más claro",
+        "darker" if spanish => "más oscuro",
         _ => id,
     }
 }
