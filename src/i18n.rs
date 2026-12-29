@@ -35,6 +35,7 @@ pub(crate) fn text(id: &'static str) -> &'static str {
         "Not saved to a file" if spanish => "Sin guardar en un archivo",
         "“{name}” Was Not Saved" if spanish => "«{name}» no se ha guardado",
         "Could Not Open “{name}”" if spanish => "No se ha podido abrir «{name}»",
+        "Some Content Could Be Lost" if spanish => "Podría perderse parte del contenido",
         "Some Content Would Be Lost" if spanish => "Se perdería parte del contenido",
         "Save a copy to keep the original as it is." if spanish => "Guarda una copia para conservar el original tal como está.",
         "{action} ({count} steps)" if spanish => "{action} ({count} pasos)",

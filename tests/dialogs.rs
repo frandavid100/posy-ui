@@ -67,12 +67,16 @@ fn dialogs() {
 
     for (id, expected) in [("copy", Losses::Copy), ("overwrite", Losses::Overwrite), ("cancel", Losses::Cancel)] {
         let parent = w();
-        let got = answer(&window, async move { dialogs::ask_losses(&parent, "Porque sí.", &["Una".into()], true).await }, |d| press(d, id));
+        let got = answer(&window, async move { dialogs::ask_losses(&parent, "Porque sí.", &["Una".into()], true).await }, |d| {
+            assert!(d.heading().unwrap().contains("Would"), "se sabe qué se pierde");
+            press(d, id);
+        });
         assert_eq!(got, expected);
     }
     let parent = w();
     answer(&window, async move { dialogs::ask_losses(&parent, "Porque sí.", &[], false).await }, |d| {
         assert!(!d.has_response("overwrite"));
+        assert!(d.heading().unwrap().contains("Could"), "solo es posible");
         press(d, "copy");
     });
     window.destroy();

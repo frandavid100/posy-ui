@@ -134,8 +134,9 @@ match dialogs::ask_save(&window, "gastos.xlsx").await {
 
 - `ask_save_all`, al cerrar una ventana con varios archivos cambiados: devuelve cuáles guardar.
 - `save_failed` ofrece guardar en otro sitio; `open_failed` solo avisa.
-- `ask_losses` avisa de lo que se perdería. La app dice por qué y, si lo sabe, qué partes. Si nunca
-  sobrescribe el original, como Petal, no se ofrece «Guardar de todos modos».
+- `ask_losses` avisa de lo que se perdería. La app dice por qué y, si lo sabe, qué partes; sin
+  ellas, el título dice que «podría perderse» algo, no que se pierde.
+  Si nunca sobrescribe el original, como Petal, no se ofrece «Guardar de todos modos».
 - Al guardar bien no se avisa.
 - El botón de avisos que Leaf tiene en la cabecera no está aquí.
 
