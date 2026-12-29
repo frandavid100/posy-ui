@@ -103,4 +103,57 @@ fn toolbar() {
     settle();
     assert!(!wide.is_mapped() && size.is_mapped() && table_button.is_mapped(), "el control ha vuelto a la barra");
     assert!(more.is_mapped());
+
+    // Por su nombre se abre igual, esté donde esté.
+    bar.follow(None);
+    window.set_default_size(440, 500);
+    settle();
+    bar.set_placement("table", Placement::More);
+    bar.set_placement("size", Placement::More);
+    settle();
+    let table_menu: gtk::Popover = table.popover.clone().upcast();
+    let before = (runs.get(), closed.get());
+    assert!(bar.open("table"));
+    settle();
+    assert!(table_menu.is_visible() && !list.is_visible(), "se abre su menú, no el de ⋮");
+    assert!(bar.open("table"), "ya estaba abierto");
+    settle();
+    assert!(table_menu.is_visible());
+    assert!(bar.open("size"), "con otro menú abierto");
+    settle();
+    assert!(!table_menu.is_visible() && size.is_mapped());
+    assert!(size.focus_child().is_some(), "el foco va al control");
+    assert!(bar.open("table"), "con ⋮ abierto");
+    settle();
+    assert!(table_menu.is_visible() && !list.is_visible() && !size.is_mapped());
+    assert_eq!(closed.get(), before.1, "pasar de una herramienta a otra no cuenta como cerrar");
+    table_menu.popdown();
+    settle();
+    assert_eq!(table_button.popover().as_ref(), Some(&table_menu));
+    assert_eq!(more.popover().as_ref(), Some(&list));
+    assert!(bar.open("note"));
+    assert_eq!(runs.get(), before.0 + 1, "un botón se pulsa");
+    assert!(!bar.open("style"), "no hay ninguna tabla seleccionada");
+    assert!(!bar.open("nada"));
+    table_button.set_sensitive(false);
+    assert!(!bar.open("table"), "está en gris");
+    table_button.set_sensitive(true);
+
+    // Con la barra llena, primero se desplaza hasta ella.
+    bar.set_placement("wide", Placement::Always);
+    bar.set_placement("table", Placement::Always);
+    wide.set_width_request(600);
+    settle();
+    let view = find(&bar.root, &|w| w.is::<gtk::Viewport>()).unwrap();
+    let hidden = |place: gtk::graphene::Rect| place.x() + place.width() > view.width() as f32 + 1.0;
+    assert!(hidden(table_button.compute_bounds(&view).unwrap()), "no cabe");
+    assert!(bar.open("table"));
+    settle();
+    assert!(table_menu.is_visible() && table_button.popover().as_ref() == Some(&table_menu), "a la vista, en su botón");
+    assert!(!hidden(table_button.compute_bounds(&view).unwrap()), "la barra se desplaza hasta ella");
+    assert!(bar.open("size"));
+    settle();
+    assert!(!table_menu.is_visible() && size.is_mapped());
+    list.popdown();
+    settle();
 }

@@ -62,6 +62,8 @@ bar.follow(Some("table")); // al cambiar la selección
   La app solo guarda el texto. El cambio se ve en todas sus ventanas a la vez, y las herramientas que
   salen con su elemento (`only_of`) no se colocan. `customize` abre la ventana desde otro sitio.
 - `set_placement` cambia el sitio de una herramienta desde la app, sin guardarlo.
+- `bar.open("table")` abre una herramienta por su nombre, esté en la barra o en «Más opciones», para un
+  atajo de teclado. Devuelve `false` si está en gris o es de un elemento sin seleccionar.
 - `connect_more_closed` avisa al cerrarse «Más opciones», para devolver el foco al documento.
 - La app guarda el `Toolbar` mientras exista la ventana.
 - Las herramientas en «Más opciones» necesitan icono y nombre.
