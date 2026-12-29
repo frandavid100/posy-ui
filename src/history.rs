@@ -4,7 +4,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use crate::i18n::text;
+use crate::i18n::{fill as fill_text, text};
 
 /// Los pasos que enseña cada lista.
 const SHOWN: usize = 20;
@@ -117,7 +117,7 @@ fn fill(menu: &gio::Menu, steps: &[Option<String>], redo: bool, action: &str) {
     for (count, step) in rows.take(SHOWN) {
         let mut label = step.replace('_', "__");
         if count > 1 {
-            label = text("{action} ({count} steps)").replace("{count}", &count.to_string()).replace("{action}", &label);
+            label = fill_text(text("{action} ({count} steps)"), &[("action", &label), ("count", &count.to_string())]);
         }
         let item = gio::MenuItem::new(Some(&label), None);
         item.set_action_and_target_value(Some("posy-history.travel"), Some(&(count as u32).to_variant()));

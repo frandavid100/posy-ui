@@ -14,6 +14,8 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 /* Las muestras empiezan donde las del selector de GTK. */
 .posy-palette .posy-theme { margin: 0 -4px; }
 .posy-palette .posy-row { padding: 6px 10px; min-height: 24px; font-weight: normal; border-radius: 6px; }
+/* Sitio para la sombra de la lista, que la zona que se desplaza recorta. */
+.posy-list { margin: 3px; }
 .posy-bar { padding: 6px; }
 .posy-bar separator { margin: 6px 3px; }
 .posy-menu .posy-caption { padding: 6px 10px 2px; }

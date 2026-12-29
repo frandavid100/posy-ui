@@ -119,6 +119,26 @@ zoom.set(88.0); // cuando cambia
 - Aumentar y disminuir no cierran la lista; elegir una opción cierra la lista, pero no el menú.
 - La app desactiva `zoom-out` y `zoom-in` al llegar a sus límites.
 
+## Diálogos de cerrar, guardar y pérdidas
+
+Funciones que esperan la respuesta, para usarlas dentro de `glib::spawn_future_local`. El primer
+argumento es la ventana.
+
+```rust
+match dialogs::ask_save(&window, "gastos.xlsx").await {
+    Changes::Cancel => return,
+    Changes::Discard => {}
+    Changes::Save => save().await,
+}
+```
+
+- `ask_save_all`, al cerrar una ventana con varios archivos cambiados: devuelve cuáles guardar.
+- `save_failed` ofrece guardar en otro sitio; `open_failed` solo avisa.
+- `ask_losses` avisa de lo que se perdería. La app dice por qué y, si lo sabe, qué partes. Si nunca
+  sobrescribe el original, como Petal, no se ofrece «Guardar de todos modos».
+- Al guardar bien no se avisa.
+- El botón de avisos que Leaf tiene en la cabecera no está aquí.
+
 ## Probar
 
 Hacen falta `libgtk-4-dev` 4.14 y `libadwaita-1-dev` 1.5.

@@ -7,7 +7,10 @@ use std::{
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use posy_ui::{Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom};
+use posy_ui::{
+    Color, ElementMenu, Group, History, Palette, Placement, Room, Tool, Toolbar, Zoom,
+    dialogs::{self, Unsaved},
+};
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id("io.github.frandavid100.posy.demo").flags(gio::ApplicationFlags::NON_UNIQUE).build();
@@ -70,6 +73,31 @@ fn build(app: &adw::Application) {
     window.set_content(Some(&view));
     window.set_size_request(300, 200);
     window.present();
+    if let Ok(which) = std::env::var("DIALOGO") {
+        glib::spawn_future_local(async move { dialog(&window, &which).await });
+    }
+}
+
+/// Un diálogo con datos inventados, según `DIALOGO`, y su respuesta.
+async fn dialog(window: &adw::ApplicationWindow, which: &str) {
+    let file = |name: &str, place: Option<&str>| Unsaved { name: name.into(), place: place.map(Into::into) };
+    match which {
+        "cerrar" => println!("{:?}", dialogs::ask_save(window, "gastos.xlsx").await),
+        "varios" => {
+            let files = [file("gastos.xlsx", Some("/home/ana/Documentos/gastos.xlsx")), file("Libro sin título", None), file("Libro sin título", None)];
+            println!("{:?}", dialogs::ask_save_all(window, &files).await);
+        }
+        "guardar" => println!("{:?}", dialogs::save_failed(window, "gastos.xlsx", "No queda espacio en el disco.").await),
+        "abrir" => dialogs::open_failed(window, "gastos.xlsx", "El archivo está dañado o tiene contenido que Stem no puede leer.").await,
+        "perdidas" => {
+            let reason = "Estas segmentaciones filtran una tabla que ha cambiado o ya no está.";
+            println!("{:?}", dialogs::ask_losses(window, reason, &["Mes".into(), "Categoría".into()], true).await);
+        }
+        _ => {
+            let reason = "Esta versión todavía puede perder contenido al guardar, como algunos gráficos SmartArt o los datos de los gráficos.";
+            println!("{:?}", dialogs::ask_losses(window, reason, &[], false).await);
+        }
+    }
 }
 
 /// La cabecera, con una historia inventada. `PASOS` dice cuántos pasos tiene.
