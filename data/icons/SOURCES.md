@@ -5,8 +5,7 @@
   GPL-3.0-or-later.
 - `posy-navigation` y `posy-comment`: `compass-symbolic` y `comment-symbolic` del Icon Development Kit de
   GNOME, con licencia CC0 1.0. https://gitlab.gnome.org/Teams/Design/icon-development-kit
-- `posy-font-size`, `posy-shape`, `posy-image-position` y `posy-unsaved`: hechos para Leaf.
-- El resto: hechos para Stem.
-
-Los de Leaf y Stem son dibujos originales de 16 píxeles, hechos con ayuda de IA, con la licencia de
-este repositorio (GPL-3.0-or-later).
+- `posy-font-size`, `posy-shape` y `posy-unsaved`: dibujos originales de 16 píxeles hechos para Leaf con
+  ayuda de IA. GPL-3.0-or-later.
+- `posy-image-position` viene del repositorio de Leaf, y el resto, del de Stem. Se añadieron allí junto con
+  el código, con ayuda de IA, y esos repositorios no anotan ningún otro origen.
