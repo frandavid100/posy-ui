@@ -1,0 +1,9 @@
+//! Los pocos textos propios de la biblioteca. Los de cada menú los pone, ya traducidos, la app.
+
+pub(crate) fn text(id: &'static str) -> &'static str {
+    let spanish = gtk::glib::language_names().first().is_some_and(|name| name.starts_with("es"));
+    match id {
+        "Back" if spanish => "Atrás",
+        _ => id,
+    }
+}

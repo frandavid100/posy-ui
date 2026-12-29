@@ -1,0 +1,25 @@
+use std::cell::Cell;
+
+const CSS: &str = "
+popover.posy-menu > contents { padding: 6px; }
+.posy-menu .posy-header { min-height: 34px; padding: 0 10px; }
+.posy-menu .posy-header button { min-width: 24px; min-height: 24px; padding: 2px; margin-left: -6px; margin-right: 4px; }
+.posy-menu .posy-header button:dir(rtl) { margin-left: 4px; margin-right: -6px; }
+.posy-menu separator { margin: 4px 6px; }
+.posy-menu .posy-row { min-height: 24px; padding: 6px 10px; border-radius: 6px; font-weight: normal; }
+/* El nombre de un interruptor, con el mismo gris que el resto de filas. */
+.posy-menu box.posy-row > label:disabled { opacity: 0.5; }
+.posy-menu .posy-heading { padding: 6px 10px; }
+";
+
+/// Carga los estilos la primera vez que se crea una pieza.
+pub(crate) fn install() {
+    thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
+    let Some(display) = gtk::gdk::Display::default() else { return };
+    if DONE.replace(true) {
+        return;
+    }
+    let css = gtk::CssProvider::new();
+    css.load_from_string(CSS);
+    gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+}

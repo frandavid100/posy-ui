@@ -1,0 +1,15 @@
+[package]
+name = "posy-ui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Piezas de interfaz comunes a Leaf, Stem y Petal"
+
+[dependencies]
+# Las mismas versiones que usan las tres apps.
+gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }
+
+[dev-dependencies]
+adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }
