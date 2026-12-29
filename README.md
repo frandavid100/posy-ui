@@ -84,6 +84,8 @@ palette.set_current(Some(Color::Fixed(rgba))); // al cambiar la selección o abr
 - `set_current` marca el color de la selección: uno estándar, uno del tema o la opción sin color. Uno
   fijo no se marca en el tema aunque coincida. Si no se llama, no se marca ninguno.
 - Sin opción sin color, `Palette::new(None, …)`.
+- Se rellena al abrir su menú por primera vez, así que crearla no cuesta nada. `set_theme` y
+  `set_current` se pueden llamar antes.
 - Orden de los colores del tema: fondo 1, texto 1, fondo 2, texto 2 y los seis énfasis.
 - En GridCraft, el índice se pasa tal cual en `theme`; en DeckCraft es el nombre: `bg1`, `tx1`,
   `bg2`, `tx2`, `accent1`…

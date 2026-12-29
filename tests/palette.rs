@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use common::settle;
 use gtk::{gdk, prelude::*};
-use posy_ui::{Color, Palette};
+use posy_ui::{Color, ElementMenu, Palette};
 
 fn marked(widget: &gtk::Widget) -> Vec<gdk::RGBA> {
     if widget.type_().name() == "GtkColorSwatch" {
@@ -21,14 +21,14 @@ fn palette() {
     let log = picked.clone();
     let fill = Palette::new("Sin relleno", move |color| log.borrow_mut().push(color));
     let text = Palette::new(None, |_| {});
-    assert!(common::button(&fill.root, "Sin relleno").is_some());
-    assert_eq!(text.root.observe_children().n_items() + 1, fill.root.observe_children().n_items());
     let row = gtk::Box::new(gtk::Orientation::Vertical, 0);
     row.append(&fill.root);
     row.append(&text.root);
     let window = gtk::Window::builder().child(&row).build();
     window.present();
     settle();
+    assert!(common::button(&fill.root, "Sin relleno").is_some());
+    assert_eq!(text.root.observe_children().n_items() + 1, fill.root.observe_children().n_items());
     assert!(marked(fill.root.upcast_ref()).is_empty(), "sin color actual no hay marca");
 
     let (blue, red) = (gdk::RGBA::parse("#3584e4").unwrap(), gdk::RGBA::parse("#e01b24").unwrap());
@@ -52,5 +52,36 @@ fn palette() {
     settle();
     assert_eq!(marked(fill.root.upcast_ref()), [red], "la marca sigue al volver a abrir");
     assert!(picked.borrow().is_empty(), "marcar no es elegir");
+
+    // En un menú no hay nada hasta abrirlo, y entonces está todo, aunque el submenú no se vea.
+    let menu = ElementMenu::new("Tabla");
+    let page = menu.submenu("Color");
+    let log = picked.clone();
+    let late = Palette::new("Sin relleno", move |color| log.borrow_mut().push(color));
+    late.set_current(Some(Color::Fixed(blue)));
+    page.widget(&late.root);
+    let button = menu.button("view-grid-symbolic");
+    row.append(&button);
+    settle();
+    assert!(late.root.first_child().is_none(), "nadie lo ha abierto");
+    menu.refresh();
+    button.popup();
+    assert_eq!(marked(late.root.upcast_ref()), [blue], "lo marcado antes de crearla");
+    let width = menu.popover.measure(gtk::Orientation::Horizontal, -1).1;
+    settle();
+    let go = common::button(&menu.popover, "Color").unwrap();
+    assert!(go.is_sensitive() && go.has_focus(), "el teclado empieza en el submenú, aunque su paleta estuviera vacía");
+    go.emit_clicked();
+    settle();
+    assert!(late.root.is_mapped());
+    assert_eq!(menu.popover.measure(gtk::Orientation::Horizontal, -1).1, width, "el menú no cambia de ancho");
+    assert_eq!(late.root.observe_children().n_items(), 4);
+    common::button(&late.root, "Sin relleno").unwrap().emit_clicked();
+    settle();
+    assert_eq!(*picked.borrow(), [Color::None]);
+    button.popup();
+    settle();
+    assert_eq!(late.root.observe_children().n_items(), 4, "se crea una sola vez");
+    menu.popover.popdown();
     window.destroy();
 }

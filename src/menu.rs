@@ -288,7 +288,7 @@ fn refresh(stack: &gtk::Stack) {
     }
 }
 
-fn refresh_around(widget: &impl IsA<gtk::Widget>) {
+pub(crate) fn refresh_around(widget: &impl IsA<gtk::Widget>) {
     if let Some(stack) = widget.ancestor(gtk::Stack::static_type()).and_downcast::<gtk::Stack>() {
         refresh(&stack);
     }
