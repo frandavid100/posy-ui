@@ -12,7 +12,7 @@ fn zoom() {
     let zoom = Zoom::new("app.less", "app.more", &[("Ajustar", "app.zoom(0)")], |percent| format!("app.zoom({percent})"));
     let menu = gio::Menu::new();
     menu.append_item(&Zoom::item());
-    menu.append(Some("Guardar"), Some("app.less"));
+    menu.append(Some("Guardar una copia de este documento"), Some("app.less"));
     let popover = gtk::PopoverMenu::from_model(Some(&menu));
     zoom.attach(&popover);
 
@@ -34,11 +34,12 @@ fn zoom() {
     assert!(zoom.root.is_mapped());
 
     zoom.set(87.6);
-    let level: gtk::MenuButton = find(zoom.root.upcast_ref(), &|w| w.is::<gtk::MenuButton>()).and_downcast().unwrap();
+    let level = zoom.root.clone();
     assert!(button(&level, "88 %").is_some());
     level.popup();
     settle();
     let list = level.popover().unwrap();
+    assert!((list.width() - level.width()).abs() <= 2, "la lista mide lo que su botón: {} {}", list.width(), level.width());
     let more = find(list.upcast_ref(), &|w| w.downcast_ref::<gtk::Button>().is_some_and(|b| b.action_name().as_deref() == Some("app.more"))).and_downcast::<gtk::Button>().unwrap();
     more.emit_clicked();
     more.emit_clicked();

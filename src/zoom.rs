@@ -1,14 +1,16 @@
 //! El zoom en el menú del documento: un solo desplegable con todas las opciones.
-use gtk::{gio, prelude::*};
+use gtk::{gio, glib, prelude::*};
 
 use crate::{i18n::text, style};
 
 const LEVELS: [u32; 6] = [50, 75, 100, 125, 150, 200];
+/// El borde interior de la lista, en `style.rs`.
+const PADDING: i32 = 6;
 const CHILD: &str = "posy-zoom";
 
-/// La fila «Zoom», con el valor actual y su lista.
+/// El desplegable, con el valor actual y su lista.
 pub struct Zoom {
-    pub root: gtk::Box,
+    pub root: gtk::MenuButton,
     value: gtk::Label,
 }
 
@@ -22,7 +24,7 @@ impl Zoom {
         let popover = gtk::Popover::builder().child(&list).css_classes(["posy-menu"]).build();
 
         // Los dos pasos van primero y no cierran la lista, para poder repetirlos.
-        let value = gtk::Label::builder().css_classes(["numeric"]).build();
+        let value = gtk::Label::builder().xalign(0.0).hexpand(true).css_classes(["numeric"]).build();
         let current = gtk::Label::builder().hexpand(true).css_classes(["numeric"]).build();
         value.bind_property("label", &current, "label").sync_create().build();
         let step = |icon: &str, name: &str, tooltip: &str, action: &str| {
@@ -60,10 +62,17 @@ impl Zoom {
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         content.append(&value);
         content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
-        let button = gtk::MenuButton::builder().child(&content).popover(&popover).tooltip_text(text("Choose the Zoom")).build();
-        let root = gtk::Box::builder().spacing(6).margin_top(6).margin_bottom(6).margin_start(12).margin_end(6).build();
-        root.append(&gtk::Label::builder().label(text("Zoom")).xalign(0.0).hexpand(true).build());
-        root.append(&button);
+        // Ocupa todo el ancho del menú. Sin la palabra «Zoom» a la vista, la dicen la ayuda y el
+        // lector de pantalla.
+        let root = gtk::MenuButton::builder().child(&content).popover(&popover).tooltip_text(text("Choose the Zoom")).hexpand(true).build();
+        // La lista mide lo mismo que su botón.
+        popover.connect_show(glib::clone!(
+            #[weak]
+            root,
+            #[weak]
+            list,
+            move |_| list.set_width_request(root.width() - 2 * PADDING)
+        ));
         let zoom = Zoom { root, value };
         zoom.set(100.0);
         zoom
@@ -85,6 +94,8 @@ impl Zoom {
 
     /// El zoom actual, en tanto por ciento.
     pub fn set(&self, percent: f64) {
-        self.value.set_label(&format!("{percent:.0} %"));
+        let label = format!("{percent:.0} %");
+        self.root.update_property(&[gtk::accessible::Property::Label(&format!("Zoom: {label}"))]);
+        self.value.set_label(&label);
     }
 }

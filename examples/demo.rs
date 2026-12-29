@@ -123,8 +123,11 @@ fn header(window: &adw::ApplicationWindow) -> adw::HeaderBar {
     menu.append_section(None, &first);
     menu.append_section(None, &history.menu);
     let file = gio::Menu::new();
-    file.append(Some("Guardar"), Some("win.insert"));
-    file.append(Some("Imprimir…"), Some("win.insert"));
+    for (name, keys) in [("Guardar", "<Control>s"), ("Guardar como…", "<Control><Shift>s"), ("Exportar a PDF…", ""), ("Imprimir…", "<Control>p")] {
+        let item = gio::MenuItem::new(Some(name), Some("win.insert"));
+        item.set_attribute_value("accel", Some(&keys.to_variant()));
+        file.append_item(&item);
+    }
     menu.append_section(None, &file);
     let popover = gtk::PopoverMenu::from_model(Some(&menu));
     zoom.attach(&popover);

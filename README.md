@@ -104,7 +104,7 @@ history.set_room_at(&narrowest, Room::Menu); // en el menú del documento
 
 ## Zoom
 
-Una fila en el menú del documento, con un solo desplegable: los dos pasos, los ajustes de la app y
+Un solo desplegable, a todo el ancho del menú del documento: los dos pasos, los ajustes de la app y
 los tantos por ciento.
 
 ```rust
