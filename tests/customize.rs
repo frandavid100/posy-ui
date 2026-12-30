@@ -56,7 +56,9 @@ fn customize() {
     let place = |title: &str| find(row(title).unwrap().upcast_ref(), &|w| w.is::<gtk::DropDown>()).and_downcast::<gtk::DropDown>().unwrap();
     assert!(row("Propia").is_none() && row("Estilo").is_none(), "lo que sale con su elemento no se coloca");
     let titles: Vec<_> = all::<adw::PreferencesGroup>(dialog.upcast_ref()).iter().map(|g| g.title()).filter(|t| !t.is_empty()).collect();
-    assert_eq!(titles, ["Uno & dos"], "sin grupos vacíos");
+    // `title` devuelve lo que se ve o lo escrito, según la versión de libadwaita.
+    assert_eq!(titles.len(), 1, "sin grupos vacíos: {titles:?}");
+    assert!(all::<gtk::Label>(dialog.upcast_ref()).iter().any(|l| l.is_mapped() && l.text() == "Uno & dos"));
     assert_eq!(place("B <i>").selected(), 0);
 
     // Sacarla de «En más opciones» la pone detrás de las que ya están, en todas las barras.

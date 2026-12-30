@@ -6,6 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
+  # La versión más antigua que admite la biblioteca: GTK 4.14 y libadwaita 1.5.
   pruebas:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -23,3 +24,16 @@ jobs:
       - run: xvfb-run -a cargo test --locked
         env:
           GSK_RENDERER: cairo
+  # La de los Flatpak de las apps, que es la que ve casi todo el mundo.
+  gnome-actual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev flatpak jq xvfb xauth
+      - run: .github/gnome.sh instalar
+      - run: .github/gnome.sh pruebas
