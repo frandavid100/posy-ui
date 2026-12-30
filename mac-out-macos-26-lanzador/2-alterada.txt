@@ -1,0 +1,5 @@
+version 1.0
+actualizador true
+orden update
+
+(nota-bin:12834): Gdk-WARNING **: 13:07:05.646: gdk_frame_timings_presented() called on skipped frame.
