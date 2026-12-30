@@ -15,7 +15,18 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev librsvg2-common flatpak jq xvfb xauth imagemagick x11-utils fonts-inter adwaita-icon-theme
+      - run: flatpak config --user --set languages es
       - run: .github/gnome.sh instalar
+      - run: cargo build --locked --examples
+      - run: |
+          mkdir -p salida; n=300
+          for name in atajos cerrar varios contraseña; do
+            n=$((n+1))
+            ( export DISPLAY=:$n; Xvfb $DISPLAY -screen 0 1800x1300x24 >/dev/null 2>&1 & sleep 2
+              .github/gnome.sh usar env LC_ALL=es_ES.UTF-8 LANGUAGE=es GDK_SCALE=2 DIALOGO=$name target/debug/examples/demo > salida/$name.txt 2>&1 &
+              sleep 14; import -window root salida/$name.png ) &
+          done
+          sleep 25; ls salida
       - run: .github/gnome.sh pruebas > salida/pruebas.txt 2>&1 || true
       - if: always()
         run: |
