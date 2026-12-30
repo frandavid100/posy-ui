@@ -1,0 +1,51 @@
+ventana 62 45 900 640
+== key 44 cmd shift
+== key 53
+== key 100
+== key 53
+== key 101
+== key 53
+== key 97
+== key 8 cmd
+== key 18 cmd
+== key 19 cmd
+== key 116 ctrl
+== key 121 ctrl
+== key 97
+== key 49 ctrl
+orden shortcuts
+
+(keys:3344): Gtk-CRITICAL **: 07:40:41.842: gtk_widget_is_ancestor: assertion 'GTK_IS_WIDGET (widget)' failed
+== key 123 cmd
+pestaña Some("Otra")
+pestaña Some("Una")
+
+(keys:3344): Gdk-WARNING **: 07:40:42.094: gdk_frame_timings_presented() called on skipped frame.
+== key 124 alt
+== key 126 cmd
+== key 51 alt
+== key 19 alt
+== key 8 ctrl
+== key 8
+== key 2 cmd
+== key 36 cmd
+== key 41 cmd
+== key 46 cmd
+== key 98
+== key 0 cmd
+== key 8 cmd
+== key 124 cmd
+== key 9 cmd
+== key 51 alt
+== key 6 cmd
+== key 6 cmd shift
+== key 123 cmd
+== key 7
+== click 512 525
+== click 512 525 cmd
+== click 512 525 ctrl
+== wheel 512 525 3
+== wheel 512 525 3 cmd
+== key 4 cmd shift
+== key 4 cmd
+visible: true
