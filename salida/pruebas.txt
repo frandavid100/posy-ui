@@ -1,0 +1,158 @@
+[1m[92m   Compiling[0m posy-ui v0.1.0 (/home/runner/work/posy-ui/posy-ui)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 2.62s
+== bar-76862d381d0ebd97
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:06:25.798: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 08:06:26.229: gdk_frame_timings_submitted() called on submitted frame.
+test toolbar ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.35s
+
+== zoom-fa12aa880daa794f
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:06:35.217: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 08:06:35.630: gdk_frame_timings_submitted() called on submitted frame.
+test zoom ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.07s
+
+== dialogs-313409839de0cf96
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:06:37.404: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test dialogs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.50s
+
+== help-1dad6c73f64f4285
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:06:53.999: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test help ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+
+== history-16f7ddbcd7b95a6c
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:06:56.237: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 08:06:56.653: gdk_frame_timings_submitted() called on submitted frame.
+test history ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+
+== icons-a99f6660c524116e
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+test icons ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+== customize-f4154d9008941e99
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:06:58.988: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 08:06:59.811: gdk_frame_timings_submitted() called on submitted frame.
+test customize ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.34s
+
+== posy_ui-4c6d0f9a69d8d0d6
+
+running 7 tests
+test dialogs::tests::repeated_names_get_a_number ... ok
+test i18n::tests::language_is_the_first_available ... ok
+test i18n::tests::calls_in_the_code ... ok
+test i18n::tests::po_files ... ok
+test rows::tests::rows_that_stay ... ok
+test search::tests::found_text ... ok
+test i18n::tests::own_texts_are_translated ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== menu-8f56859b515610cc
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:07:04.507: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 08:07:04.932: gdk_frame_timings_submitted() called on submitted frame.
+test element_menu ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.10s
+
+== search-dfacc59c819364a4
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:07:08.682: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test search ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.72s
+
+== palette-d34705309f8d130d
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:07:12.495: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 08:07:13.765: gdk_frame_timings_submitted() called on submitted frame.
+test palette ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.93s
+
+== sidebar-8cc218e482e72c40
+
+running 2 tests
+test templates ... ok
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 08:07:15.545: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test sidebar ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.58s
+
