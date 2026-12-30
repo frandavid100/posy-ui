@@ -11,3 +11,8 @@ description = "Piezas de interfaz comunes a Leaf, Stem y Petal"
 # Las mismas versiones que usan las tres apps.
 adw = { package = "libadwaita", version = "0.8", features = ["v1_5"] }
 gtk = { package = "gtk4", version = "0.10", features = ["v4_14"] }
+
+# Solo para actualizar en Mac: Sparkle va dentro de la app y se carga al arrancar.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSString", "NSDictionary"] }

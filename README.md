@@ -338,6 +338,24 @@ about.show(&window);
 - De `repository` salen la web y la página para avisar de un problema. Sin él no aparecen.
 - Lleva siempre la información para entender un fallo: versión, paquete y sistema, nada personal.
 
+## Actualizar en Mac
+
+En Linux y en Windows actualiza la tienda o el instalador. En Mac, la app lo hace desde dentro con
+[Sparkle](https://sparkle-project.org), que va en su paquete y dibuja sus ventanas.
+
+```rust
+// En `startup`. Fuera de Mac, o sin Sparkle en el paquete, es `None`.
+let updates = Updates::start();
+if let Some(updates) = &updates {
+    group.add(&updates.row()); // «Buscar actualizaciones automáticamente», en Preferencias
+}
+```
+
+- `check()` busca en el momento, para «Buscar actualizaciones…» en el menú. Sin actualizador no se enseña.
+- La app se cierra con `app.quit`, que tiene que preguntar por los cambios sin guardar.
+- `Info.plist` lleva `SUFeedURL` y `SUPublicEDKey`, y un `CFBundleVersion` que crece en cada versión.
+- `.github/mac/package.py` monta la app de ejemplo: qué parte de Sparkle hace falta y en qué orden se firma.
+
 ## Traducción
 
 Los textos van en inglés en el código, y cada idioma en un archivo PO que se incluye en el programa.
