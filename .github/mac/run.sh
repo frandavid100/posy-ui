@@ -18,3 +18,6 @@ for a in "click $cx $cy" "click $cx $cy cmd" "click $cx $cy ctrl" "wheel $cx $cy
 do_it "key 4 cmd shift"; do_it "key 4 cmd"; sleep 1
 echo "visible: $(osascript -e "tell application \"System Events\" to get visible of (first process whose unix id is $P)")" >> "$L"
 kill $P
+# La ventana de atajos con nombres de verdad, para enseñarla.
+cargo build -q --locked --example demo
+DIALOGO=atajos target/debug/examples/demo > "$OUT/demo.txt" 2>&1 & P=$!; sleep 3; /tmp/drive "front $P" >> "$L" 2>&1; shot demo; kill $P
