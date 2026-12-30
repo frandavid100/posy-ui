@@ -1,6 +1,0 @@
-40:56: execution error: System Events got an error: Can’t get window 1 of process 1 whose unix id = 3429. Invalid index. (-1719)
-== click 0 0
-== click 0 0 cmd
-== click 0 0 ctrl
-== wheel 0 0 3
-== wheel 0 0 3 cmd

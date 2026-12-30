@@ -94,25 +94,29 @@ fn build(app: &adw::Application) {
         let _ = &kept;
     });
     window.present();
-    if std::env::var_os("CAMPO").is_some() {
-        entry.grab_focus()
-    } else {
-        zone.grab_focus()
-    };
-    // Lo mismo que se ve al abrir cada cosa, para las capturas.
-    let which = std::env::var("ABRE").unwrap_or_default();
-    glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || match which.as_str() {
-        "atajos" => {
-            let _ = WidgetExt::activate_action(&window, "win.shortcuts", None);
-        }
-        "zoom" => find(window.upcast_ref(), "zoom").popup(),
-        "deshacer" => find(window.upcast_ref(), "deshacer").popup(),
-        _ => {}
-    });
+    zone.grab_focus();
+    // Para una prueba sin ratón: llevar el foco a un sitio o abrir algo.
+    for (name, keys) in [("zona", "F6"), ("campo", "F7"), ("ver-zoom", "F8"), ("ver-deshacer", "F9")] {
+        let action = gio::SimpleAction::new(name, None);
+        let (weak, zone, entry) = (window.downgrade(), zone.clone(), entry.clone());
+        action.connect_activate(move |action, _| {
+            let Some(window) = weak.upgrade() else { return };
+            match action.name().as_str() {
+                "zona" => zone.grab_focus(),
+                "campo" => entry.grab_focus(),
+                name => {
+                    find(window.upcast_ref(), name.ends_with("zoom")).popup();
+                    true
+                }
+            };
+        });
+        window.add_action(&action);
+        keys::set_accels(app, &format!("win.{name}"), &[keys]);
+    }
 }
 
 /// El botón del zoom o el de la lista de deshacer.
-fn find(window: &gtk::Widget, which: &str) -> gtk::MenuButton {
+fn find(window: &gtk::Widget, zoom: bool) -> gtk::MenuButton {
     fn all(widget: &gtk::Widget, found: &mut Vec<gtk::MenuButton>) {
         if let Some(button) = widget.downcast_ref::<gtk::MenuButton>() {
             found.push(button.clone());
@@ -125,5 +129,5 @@ fn find(window: &gtk::Widget, which: &str) -> gtk::MenuButton {
     }
     let mut found = vec![];
     all(window, &mut found);
-    found.swap_remove(if which == "zoom" { found.len() - 1 } else { 0 })
+    found.swap_remove(if zoom { found.len() - 1 } else { 0 })
 }
