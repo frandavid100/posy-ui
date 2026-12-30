@@ -6,8 +6,12 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-15
-    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
@@ -26,6 +30,7 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add -f mac-out
+          mv mac-out mac-out-${{ matrix.os }}
+          git add -f mac-out-*
           git commit -qm "Salida de la prueba en Mac"
           git pull -q --rebase && git push -q
