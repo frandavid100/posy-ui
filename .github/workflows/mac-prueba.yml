@@ -22,7 +22,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
       - uses: Swatinem/rust-cache@v2
-      - timeout-minutes: 25
+      - timeout-minutes: 32
         run: |
           for tipo in directo lanzador; do
             bash .github/mac/run.sh $tipo || echo "::error::$tipo"

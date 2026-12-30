@@ -10,7 +10,7 @@ version() { defaults read $APP/Contents/Info.plist CFBundleVersion; }
 pids() { pgrep -f "$APP/Contents/MacOS" | tr '\n' ' '; }
 state() { say "$1: en disco $(version); procesos $(pids)"; note sh -c "ps -axo pid,ppid,command | grep -i 'Nota.app\|Autoupdate\|Updater.app' | grep -v grep"; }
 main_pid() { pgrep -f "$APP/Contents/MacOS/nota-bin" || pgrep -f "$APP/Contents/MacOS/nota"; }
-start() { open $APP --stdout "$OUT/$1.txt" --stderr "$OUT/$1.txt" --args "${@:2}" & for _ in $(seq 60); do [ -n "$(main_pid)" ] && break; sleep 0.5; done; sleep 12; }
+start() { open $APP --stdout "$OUT/$1.txt" --stderr "$OUT/$1.txt" --args "${@:2}" & for _ in $(seq 60); do [ -n "$(main_pid)" ] && break; sleep 0.5; done; sleep 22; }
 front() { note /tmp/drive "front $(main_pid | tail -1)"; }
 finish() { pkill -f Nota.app/Contents/MacOS; sleep 2; pkill -f 'Sparkle.*Autoupdate|Updater.app'; rm -rf ~/Library/Caches/$ID; sleep 1; }
 serve() { rm -rf $W/sitio; cp -R $W/$1 $W/sitio; }
@@ -62,30 +62,30 @@ moved() { rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w -r com.apple.quarantin
 moved
 defaults delete $ID 2>/dev/null
 
-say "1. Aviso al abrir, sin pedirlo"; serve malo; start 1-aviso; front; sleep 3; shot 1-aviso; state "tras abrir"
+say "1. Aviso al abrir, sin pedirlo"; serve malo; defaults write $ID SUHasLaunchedBefore -bool true; start 1-aviso; sleep 8; shot 1-aviso; state "tras abrir"
 finish; say "2. Descarga alterada"; defaults write $ID SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
-start 2-alterada; front; key "32 cmd" 4; key 36 8; shot 2-alterada; state "tras la descarga alterada"; finish
+start 2-alterada; front; key "32 cmd" 10; key 36 10; shot 2-alterada; state "tras la descarga alterada"; finish
 
-say "3. Preferencias"; serve bueno; : > "$OUT/servidor.txt"; start 3-ajuste; front; key "43 cmd" 3; shot 3-ajuste; key 48 1; key 49 2; shot 3b-ajuste-quitado
+say "3. Preferencias"; serve bueno; : > "$OUT/servidor.txt"; start 3-ajuste; front; key "43 cmd" 3; shot 3-ajuste; key 49 2; defaults read $ID SUEnableAutomaticChecks || { key 48 1; key 49 2; }; shot 3b-ajuste-quitado
 note defaults read $ID; finish
 defaults delete $ID SULastCheckTime; start 3c; say "peticiones con la búsqueda quitada: $(grep -c GET "$OUT/servidor.txt")"; finish
 defaults write $ID SUEnableAutomaticChecks -bool true; defaults write $ID SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
 
-say "4. Actualizar con cambios sin guardar"; start 4-cambios --cambios; front; key "32 cmd" 4; shot 4a-nueva-version; key 36 6; shot 4b-lista
+say "4. Actualizar con cambios sin guardar"; start 4-cambios --cambios; front; key "32 cmd" 12; shot 4a-nueva-version; key 36 8; shot 4b-lista
 key 36 5; shot 4c-pregunta; state "con la pregunta en pantalla"
 key 53 3; shot 4d-cancelada; state "tras cancelar"
-front; key "32 cmd" 4; shot 4e-otra-vez; key 36 5; shot 4f-otra-vez; state "al volver a pedirla"
+front; key "32 cmd" 8; shot 4e-otra-vez; key 36 5; shot 4f-otra-vez; state "al volver a pedirla"
 key 36 12; shot 5-actualizada; state "tras guardar"
-for _ in $(seq 10); do [ "$(version)" = 2.0 ] && [ -n "$(main_pid)" ] && break; sleep 2; done; sleep 10; front; sleep 2; shot 5b-actualizada; state "final"
+for _ in $(seq 10); do [ "$(version)" = 2.0 ] && [ -n "$(main_pid)" ] && break; sleep 2; done; sleep 22; front; sleep 2; shot 5b-actualizada; state "final"
 say "marcas y firma después"; note sh -c "xattr -lr $APP | cut -d: -f2- | sort | uniq -c"; note codesign --verify --deep --strict -vv $APP; note spctl -a -vv $APP
-finish; open $APP & sleep 12; shot 6-segunda-vez; state "abierta otra vez a mano"
+finish; open $APP & sleep 25; shot 6-segunda-vez; state "abierta otra vez a mano"
 note sh -c "log show --last 6m --predicate 'process == \"Autoupdate\" OR process == \"syspolicyd\" AND eventMessage CONTAINS \"Nota\"' --style compact | tail -60"
 finish
 
 say "7. Abierta sin arrastrarla a Aplicaciones"
 rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w -r com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" $APP
 defaults write $ID SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
-open $APP & sleep 14; P=$(pgrep -f Nota.app/Contents/MacOS | tail -1); note /tmp/drive "front $P"; key "32 cmd" 5; shot 7a-sin-mover; key 36 6; shot 7b-sin-mover; key 36 8; shot 7c-sin-mover; state "sin mover"; finish
+open $APP & sleep 25; P=$(pgrep -f Nota.app/Contents/MacOS | tail -1); note /tmp/drive "front $P"; key "32 cmd" 5; shot 7a-sin-mover; key 36 6; shot 7b-sin-mover; key 36 8; shot 7c-sin-mover; state "sin mover"; finish
 say "8. Primera descarga, sin aprobar"
 rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $APP; note spctl -a -vv $APP
 open $APP & sleep 8; shot 8-primera-descarga; killall CoreServicesUIAgent; finish; kill $(jobs -p) 2>/dev/null

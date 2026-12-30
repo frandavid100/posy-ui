@@ -14,31 +14,31 @@ jobs:
       os: macos-26
   a2:
     needs: a1
-    if: ${{ !cancelled() && needs.a1.result != 'success' }}
+    if: ${{ !cancelled() && (needs.a1.result == 'failure' || needs.a1.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-26
   a3:
     needs: a2
-    if: ${{ !cancelled() && needs.a2.result != 'success' }}
+    if: ${{ !cancelled() && (needs.a2.result == 'failure' || needs.a2.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-26
   a4:
     needs: a3
-    if: ${{ !cancelled() && needs.a3.result != 'success' }}
+    if: ${{ !cancelled() && (needs.a3.result == 'failure' || needs.a3.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-26
   a5:
     needs: a4
-    if: ${{ !cancelled() && needs.a4.result != 'success' }}
+    if: ${{ !cancelled() && (needs.a4.result == 'failure' || needs.a4.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-26
   a6:
     needs: a5
-    if: ${{ !cancelled() && needs.a5.result != 'success' }}
+    if: ${{ !cancelled() && (needs.a5.result == 'failure' || needs.a5.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-26
@@ -48,31 +48,31 @@ jobs:
       os: macos-15
   b2:
     needs: b1
-    if: ${{ !cancelled() && needs.b1.result != 'success' }}
+    if: ${{ !cancelled() && (needs.b1.result == 'failure' || needs.b1.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-14
   b3:
     needs: b2
-    if: ${{ !cancelled() && needs.b2.result != 'success' }}
+    if: ${{ !cancelled() && (needs.b2.result == 'failure' || needs.b2.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-15
   b4:
     needs: b3
-    if: ${{ !cancelled() && needs.b3.result != 'success' }}
+    if: ${{ !cancelled() && (needs.b3.result == 'failure' || needs.b3.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-14
   b5:
     needs: b4
-    if: ${{ !cancelled() && needs.b4.result != 'success' }}
+    if: ${{ !cancelled() && (needs.b4.result == 'failure' || needs.b4.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-15
   b6:
     needs: b5
-    if: ${{ !cancelled() && needs.b5.result != 'success' }}
+    if: ${{ !cancelled() && (needs.b5.result == 'failure' || needs.b5.result == 'cancelled') }}
     uses: ./.github/workflows/mac-prueba.yml
     with:
       os: macos-14

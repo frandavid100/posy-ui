@@ -22,7 +22,8 @@ fn main() -> glib::ExitCode {
     });
     app.connect_activate(|app| app.active_window().unwrap().present());
     app.connect_shutdown(|_| println!("cerrada"));
-    app.run()
+    // Sin argumentos: `--cambios` es de la prueba, no de GTK.
+    app.run_with_args::<&str>(&[])
 }
 
 fn action(app: &adw::Application, name: &str, run: impl Fn() + 'static) {
