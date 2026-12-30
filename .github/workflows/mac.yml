@@ -6,37 +6,73 @@ on:
     paths: ['.github/**', 'src/**', 'examples/**', 'Cargo.*']
 permissions:
   contents: write
+# GitHub cancela a los 15 minutos lo que no encuentra un Mac libre: se vuelve a pedir en cadena.
 jobs:
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Cada Mac hace la prueba entera: a menudo solo hay uno libre.
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: '1'
-      HOMEBREW_NO_INSTALL_CLEANUP: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          brew update --quiet
-          brew install --quiet pkgconf gettext gtk4 libadwaita adwaita-icon-theme librsvg
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-      - uses: Swatinem/rust-cache@v2
-      - timeout-minutes: 25
-        run: |
-          for tipo in directo lanzador; do
-            bash .github/mac/run.sh $tipo || echo "::error::$tipo"
-            rm -rf mac-out-${{ matrix.os }}-$tipo; mv mac-out mac-out-${{ matrix.os }}-$tipo
-          done
-      - if: always()
-        run: |
-          git config user.name github-actions
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          [ -d mac-out ] && mv mac-out mac-out-${{ matrix.os }}-a-medias
-          git add -Af mac-out-*
-          git commit -qm "Salida de la prueba en Mac (${{ matrix.os }})"
-          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break; sleep 3; done
+  a1:
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-26
+  a2:
+    needs: a1
+    if: ${{ !cancelled() && needs.a1.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-26
+  a3:
+    needs: a2
+    if: ${{ !cancelled() && needs.a2.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-26
+  a4:
+    needs: a3
+    if: ${{ !cancelled() && needs.a3.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-26
+  a5:
+    needs: a4
+    if: ${{ !cancelled() && needs.a4.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-26
+  a6:
+    needs: a5
+    if: ${{ !cancelled() && needs.a5.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-26
+  b1:
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-15
+  b2:
+    needs: b1
+    if: ${{ !cancelled() && needs.b1.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-14
+  b3:
+    needs: b2
+    if: ${{ !cancelled() && needs.b2.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-15
+  b4:
+    needs: b3
+    if: ${{ !cancelled() && needs.b3.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-14
+  b5:
+    needs: b4
+    if: ${{ !cancelled() && needs.b4.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-15
+  b6:
+    needs: b5
+    if: ${{ !cancelled() && needs.b5.result != 'success' }}
+    uses: ./.github/workflows/mac-prueba.yml
+    with:
+      os: macos-14

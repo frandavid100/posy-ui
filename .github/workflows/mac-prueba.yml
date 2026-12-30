@@ -1,0 +1,38 @@
+name: mac-prueba
+on:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew update --quiet
+          brew install --quiet pkgconf gettext gtk4 libadwaita adwaita-icon-theme librsvg
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - timeout-minutes: 25
+        run: |
+          for tipo in directo lanzador; do
+            bash .github/mac/run.sh $tipo || echo "::error::$tipo"
+            rm -rf mac-out-${{ inputs.os }}-$tipo; mv mac-out mac-out-${{ inputs.os }}-$tipo
+          done
+      - if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          [ -d mac-out ] && mv mac-out mac-out-${{ inputs.os }}-a-medias
+          git add -Af mac-out-*
+          git commit -qm "Salida de la prueba en Mac (${{ inputs.os }})"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break; sleep 3; done
