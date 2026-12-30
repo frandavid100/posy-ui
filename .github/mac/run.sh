@@ -62,7 +62,7 @@ moved() { rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w -r com.apple.quarantin
 moved
 defaults delete $ID 2>/dev/null
 
-say "1. Aviso al abrir, sin pedirlo"; serve malo; defaults write $ID SUHasLaunchedBefore -bool true; start 1-aviso; sleep 8; shot 1-aviso; state "tras abrir"
+say "1. Aviso al abrir, sin pedirlo"; serve malo; defaults write $ID SUHasLaunchedBefore -bool true; start 1-aviso; sleep 5; shot 1-aviso; open -a Finder; sleep 3; open $APP; sleep 5; shot 1b-al-volver; state "tras abrir"
 finish; say "2. Descarga alterada"; defaults write $ID SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
 start 2-alterada; front; key "32 cmd" 10; key 36 10; shot 2-alterada; state "tras la descarga alterada"; finish
 
@@ -73,11 +73,14 @@ defaults write $ID SUEnableAutomaticChecks -bool true; defaults write $ID SULast
 
 say "4. Actualizar con cambios sin guardar"; start 4-cambios --cambios; front; key "32 cmd" 12; shot 4a-nueva-version; key 36 8; shot 4b-lista
 key 36 5; shot 4c-pregunta; state "con la pregunta en pantalla"
-key 53 3; shot 4d-cancelada; state "tras cancelar"
-front; key "32 cmd" 8; shot 4e-otra-vez; key 36 5; shot 4f-otra-vez; state "al volver a pedirla"
-key 36 12; shot 5-actualizada; state "tras guardar"
+# «Cancelar», con la ventana donde siempre sale en estas máquinas.
+/tmp/drive "click 511 466"; sleep 4; shot 4d-cancelada; state "tras cancelar"
+front; key "32 cmd" 8; shot 4e-otra-vez; state "al volver a pedirla"
+key 36 6; shot 4f-otra-vez; state "tras aceptar otra vez"
+key "12 cmd" 5; shot 4g-salir; key 36 12; shot 5-actualizada; state "tras salir y guardar"
 for _ in $(seq 10); do [ "$(version)" = 2.0 ] && [ -n "$(main_pid)" ] && break; sleep 2; done; sleep 22; front; sleep 2; shot 5b-actualizada; state "final"
 say "marcas y firma después"; note sh -c "xattr -lr $APP | cut -d: -f2- | sort | uniq -c"; note codesign --verify --deep --strict -vv $APP; note spctl -a -vv $APP
+[ -n "$(main_pid)" ] || say "no se ha vuelto a abrir sola"
 finish; open $APP & sleep 25; shot 6-segunda-vez; state "abierta otra vez a mano"
 note sh -c "log show --last 6m --predicate 'process == \"Autoupdate\" OR process == \"syspolicyd\" AND eventMessage CONTAINS \"Nota\"' --style compact | tail -60"
 finish
@@ -86,6 +89,8 @@ say "7. Abierta sin arrastrarla a Aplicaciones"
 rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w -r com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" $APP
 defaults write $ID SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
 open $APP & sleep 25; P=$(pgrep -f Nota.app/Contents/MacOS | tail -1); note /tmp/drive "front $P"; key "32 cmd" 5; shot 7a-sin-mover; key 36 6; shot 7b-sin-mover; key 36 8; shot 7c-sin-mover; state "sin mover"; finish
+# El aviso se queda en pantalla y taparía la otra prueba.
+[ "$KIND" = lanzador ] || exit 0
 say "8. Primera descarga, sin aprobar"
 rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $APP; note spctl -a -vv $APP
 open $APP & sleep 8; shot 8-primera-descarga; killall CoreServicesUIAgent; finish; kill $(jobs -p) 2>/dev/null

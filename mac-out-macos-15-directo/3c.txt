@@ -1,4 +1,0 @@
-version 1.0
-actualizador true
-
-(<unknown>:5613): Gdk-WARNING **: 13:35:24.587: gdk_frame_timings_presented() called on skipped frame.
