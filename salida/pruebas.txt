@@ -1,26 +1,173 @@
+[1m[92m    Updating[0m crates.io index
 [1m[92m   Compiling[0m posy-ui v0.1.0 (/home/runner/work/posy-ui/posy-ui)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 3.28s
-== menu-8f56859b515610cc
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/8f56859b515610cc/out/menu-8f56859b515610cc: line 1: run: command not found
-== palette-d34705309f8d130d
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/d34705309f8d130d/out/palette-d34705309f8d130d: line 1: run: command not found
-== search-dfacc59c819364a4
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/dfacc59c819364a4/out/search-dfacc59c819364a4: line 1: run: command not found
-== bar-76862d381d0ebd97
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/76862d381d0ebd97/out/bar-76862d381d0ebd97: line 1: run: command not found
-== zoom-fa12aa880daa794f
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/fa12aa880daa794f/out/zoom-fa12aa880daa794f: line 1: run: command not found
-== sidebar-8cc218e482e72c40
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/8cc218e482e72c40/out/sidebar-8cc218e482e72c40: line 1: run: command not found
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 4.42s
 == posy_ui-4c6d0f9a69d8d0d6
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/4c6d0f9a69d8d0d6/out/posy_ui-4c6d0f9a69d8d0d6: line 1: run: command not found
-== help-1dad6c73f64f4285
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/1dad6c73f64f4285/out/help-1dad6c73f64f4285: line 1: run: command not found
-== icons-a99f6660c524116e
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/a99f6660c524116e/out/icons-a99f6660c524116e: line 1: run: command not found
+
+running 7 tests
+test i18n::tests::language_is_the_first_available ... ok
+test dialogs::tests::repeated_names_get_a_number ... ok
+test i18n::tests::calls_in_the_code ... ok
+test i18n::tests::po_files ... ok
+test rows::tests::rows_that_stay ... ok
+test search::tests::found_text ... ok
+test i18n::tests::own_texts_are_translated ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+== zoom-fa12aa880daa794f
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:58:39.497: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 07:58:39.911: gdk_frame_timings_submitted() called on submitted frame.
+test zoom ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+
 == customize-f4154d9008941e99
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/f4154d9008941e99/out/customize-f4154d9008941e99: line 1: run: command not found
-== history-16f7ddbcd7b95a6c
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/16f7ddbcd7b95a6c/out/history-16f7ddbcd7b95a6c: line 1: run: command not found
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:58:41.676: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 07:58:42.496: gdk_frame_timings_submitted() called on submitted frame.
+test customize ... FAILED
+
+failures:
+
+---- customize stdout ----
+
+thread 'customize' (3) panicked at tests/customize.rs:59:5:
+assertion `left == right` failed: sin grupos vacíos
+  left: ["Uno &amp; dos"]
+ right: ["Uno & dos"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    customize
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+
 == dialogs-313409839de0cf96
-/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/313409839de0cf96/out/dialogs-313409839de0cf96: line 1: run: command not found
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:58:43.486: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test dialogs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.50s
+
+== icons-a99f6660c524116e
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+test icons ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+== history-16f7ddbcd7b95a6c
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:00.213: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 07:59:00.627: gdk_frame_timings_submitted() called on submitted frame.
+test history ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+
+== help-1dad6c73f64f4285
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:02.806: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test help ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s
+
+== menu-8f56859b515610cc
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:05.029: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 07:59:05.451: gdk_frame_timings_submitted() called on submitted frame.
+test element_menu ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.10s
+
+== palette-d34705309f8d130d
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:09.204: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 07:59:10.646: gdk_frame_timings_submitted() called on submitted frame.
+test palette ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.10s
+
+== search-dfacc59c819364a4
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:12.389: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test search ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.70s
+
+== bar-76862d381d0ebd97
+
+running 1 test
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:16.209: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+
+(process:2): Gdk-WARNING **: 07:59:16.639: gdk_frame_timings_submitted() called on submitted frame.
+test toolbar ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.34s
+
+== sidebar-8cc218e482e72c40
+
+running 2 tests
+test templates ... ok
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:2): Gtk-WARNING **: 07:59:25.642: Unable to acquire session bus: Error spawning command line “dbus-launch --autolaunch=ec23e72a7591dc57c8af8a90e6320b1d --binary-syntax --close-stderr”: Child process exited with code 1
+test sidebar ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.58s
+
