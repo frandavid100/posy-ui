@@ -1,0 +1,9 @@
+foco del campo false
+== 0 cmd
+== 8 cmd
+== 124 cmd
+== 9 cmd
+== 51 alt
+== 6 cmd
+== 123 cmd
+== 7
