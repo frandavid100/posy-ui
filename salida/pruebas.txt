@@ -1,0 +1,26 @@
+[1m[92m   Compiling[0m posy-ui v0.1.0 (/home/runner/work/posy-ui/posy-ui)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 3.28s
+== menu-8f56859b515610cc
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/8f56859b515610cc/out/menu-8f56859b515610cc: line 1: run: command not found
+== palette-d34705309f8d130d
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/d34705309f8d130d/out/palette-d34705309f8d130d: line 1: run: command not found
+== search-dfacc59c819364a4
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/dfacc59c819364a4/out/search-dfacc59c819364a4: line 1: run: command not found
+== bar-76862d381d0ebd97
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/76862d381d0ebd97/out/bar-76862d381d0ebd97: line 1: run: command not found
+== zoom-fa12aa880daa794f
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/fa12aa880daa794f/out/zoom-fa12aa880daa794f: line 1: run: command not found
+== sidebar-8cc218e482e72c40
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/8cc218e482e72c40/out/sidebar-8cc218e482e72c40: line 1: run: command not found
+== posy_ui-4c6d0f9a69d8d0d6
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/4c6d0f9a69d8d0d6/out/posy_ui-4c6d0f9a69d8d0d6: line 1: run: command not found
+== help-1dad6c73f64f4285
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/1dad6c73f64f4285/out/help-1dad6c73f64f4285: line 1: run: command not found
+== icons-a99f6660c524116e
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/a99f6660c524116e/out/icons-a99f6660c524116e: line 1: run: command not found
+== customize-f4154d9008941e99
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/f4154d9008941e99/out/customize-f4154d9008941e99: line 1: run: command not found
+== history-16f7ddbcd7b95a6c
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/16f7ddbcd7b95a6c/out/history-16f7ddbcd7b95a6c: line 1: run: command not found
+== dialogs-313409839de0cf96
+/home/runner/work/posy-ui/posy-ui/target/debug/build/posy-ui/313409839de0cf96/out/dialogs-313409839de0cf96: line 1: run: command not found
