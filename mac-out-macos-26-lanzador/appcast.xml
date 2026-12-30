@@ -1,0 +1,32 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Nota</title>
+        <sparkle:bundleIdentifier>io.github.frandavid100.posy.updates</sparkle:bundleIdentifier>
+        <item>
+            <title>2.0</title>
+            <pubDate>Wed, 30 Dec 2026 12:41:35 +0000</pubDate>
+            <sparkle:version>2.0</sparkle:version>
+            <sparkle:shortVersionString>2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h3>Novedades de la 2.0</h3><ul><li>La app se actualiza desde dentro.</li><li>Pregunta antes por los cambios sin guardar.</li></ul>
+]]></description>
+            <enclosure url="http://localhost:8123/Nota-2.0.zip" length="1327965" type="application/octet-stream" sparkle:edSignature="SqaASYZGm0RM82mMe6rLP2nT5LFuqAX+3F8qLswVCLUbbw+1LGUQ/zLvWt67Y7uYZOa1UZHn4jl/F0iiiWVQCQ=="></enclosure>
+            <sparkle:deltas>
+                <enclosure url="http://localhost:8123/Nota2.0-1.0.delta" sparkle:deltaFrom="1.0" length="1970" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976320" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="xCouuqA4bQ2MRqWc27ozomnrJuFYEVlAJ1f3ohaIcyFxmKT609c1T86OWhS3E5mPGnzw93Vq6zrq/HoD6ckrAQ=="></enclosure>
+            </sparkle:deltas>
+        </item>
+        <item>
+            <title>1.0</title>
+            <pubDate>Wed, 30 Dec 2026 12:41:34 +0000</pubDate>
+            <sparkle:version>1.0</sparkle:version>
+            <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="http://localhost:8123/Nota-1.0.zip" length="1327959" type="application/octet-stream" sparkle:edSignature="0v0naZaScxLJTe2176/rn+ICDdJAOqDD3lEvAZml3xZ+sGfadk9GIdSXVwXrZigBKftJ4lg8VhnXvsiRMHkmDA=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: uEAjHLXwV7uzbSjtRwTQblgJmiVXC7SXrRE6LxQUr/3ibGhHytvIhkvGpD+HGnru4m8XankiIaidMUUShkjXBA==
+length: 2263
+-->

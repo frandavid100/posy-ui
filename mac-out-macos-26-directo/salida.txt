@@ -1,0 +1,46 @@
+== sistema
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+System Integrity Protection status: disabled.
+assessments enabled
+Warning: found mismatch code signing identity between file:///tmp/prueba/bueno/Nota-1.0.zip 1.0 and file:///tmp/prueba/bueno/Nota-2.0.zip 2.0
+Wrote 2 new updates, updated 0 existing updates, and removed 0 old updates in appcast.xml
+Wrote 1 new update, updated 0 existing updates, and removed 0 old updates in appcast.xml
+== tamaños en KB
+2440	/tmp/prueba/1/Nota.app/Contents/Frameworks/Sparkle.framework
+total 5208
+-rw-r--r--  1 runner  wheel     2565 Dec 30 12:34 appcast.xml
+-rw-r--r--  1 runner  wheel  1326784 Dec 30 12:34 Nota-1.0.zip
+-rw-r--r--  1 runner  wheel      132 Dec 30 12:34 Nota-2.0.html
+-rw-r--r--  1 runner  wheel  1326787 Dec 30 12:34 Nota-2.0.zip
+-rw-r--r--  1 runner  wheel     1146 Dec 30 12:34 Nota2.0-1.0.delta
+-rw-r--r--  1 runner  wheel  853433 Dec 30 12:34 /tmp/prueba/marco.zip
+== Gatekeeper con una descarga recién hecha, sin aprobar
+/Applications/Nota.app: rejected
+== sin aprobar: en disco 1.0; procesos 
+ 5301  3041 open /Applications/Nota.app
+ 5308     1 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/EDCFFBC5-39A2-454C-8706-C8DBE1A12BB9/d/Nota.app/Contents/MacOS/nota
+== 1. Aviso al abrir, sin pedirlo
+== tras abrir: en disco 1.0; procesos 
+ 5301  3041 open /Applications/Nota.app
+ 5308     1 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/EDCFFBC5-39A2-454C-8706-C8DBE1A12BB9/d/Nota.app/Contents/MacOS/nota
+== 2. Descarga alterada
+== tras la descarga alterada: en disco ; procesos 
+== 3. Preferencias
+{
+    SULastCheckTime = "2026-12-30 12:35:59 +0000";
+}
+== peticiones con la búsqueda quitada: 0
+== 4. Actualizar con cambios sin guardar
+== con la pregunta en pantalla: en disco ; procesos 
+== tras cancelar: en disco ; procesos 
+== al volver a pedirla: en disco ; procesos 
+== tras guardar: en disco ; procesos 
+== final: en disco ; procesos 
+== marcas y firma después
+xattr: No such file: /Applications/Nota.app
+/Applications/Nota.app: No such file or directory
+/Applications/Nota.app: invalid API object reference
+== abierta otra vez a mano: en disco ; procesos 
+Timestamp               Ty Process[PID:TID]

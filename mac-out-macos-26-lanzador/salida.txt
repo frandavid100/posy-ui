@@ -1,0 +1,199 @@
+== sistema
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+System Integrity Protection status: disabled.
+assessments enabled
+Warning: found mismatch code signing identity between file:///tmp/prueba/bueno/Nota-1.0.zip 1.0 and file:///tmp/prueba/bueno/Nota-2.0.zip 2.0
+Wrote 2 new updates, updated 0 existing updates, and removed 0 old updates in appcast.xml
+Wrote 1 new update, updated 0 existing updates, and removed 0 old updates in appcast.xml
+== tamaños en KB
+2440	/tmp/prueba/1/Nota.app/Contents/Frameworks/Sparkle.framework
+total 5224
+-rw-r--r--  1 runner  wheel     2407 Dec 30 12:41 appcast.xml
+-rw-r--r--  1 runner  wheel  1327959 Dec 30 12:41 Nota-1.0.zip
+-rw-r--r--  1 runner  wheel      132 Dec 30 12:41 Nota-2.0.html
+-rw-r--r--  1 runner  wheel  1327965 Dec 30 12:41 Nota-2.0.zip
+-rw-r--r--  1 runner  wheel     1970 Dec 30 12:41 Nota2.0-1.0.delta
+-rw-r--r--  1 runner  wheel  853433 Dec 30 12:41 /tmp/prueba/marco.zip
+== Gatekeeper con una descarga recién hecha, sin aprobar
+/Applications/Nota.app: rejected
+== sin aprobar: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+== 1. Aviso al abrir, sin pedirlo
+== tras abrir: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== 2. Descarga alterada
+== tras la descarga alterada: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== 3. Preferencias
+{
+    NSTreatUnknownArgumentsAsOpen = NO;
+    SUHasLaunchedBefore = 1;
+    SULastCheckTime = "2026-12-30 12:44:02 +0000";
+}
+== peticiones con la búsqueda quitada: 0
+== 4. Actualizar con cambios sin guardar
+== con la pregunta en pantalla: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== tras cancelar: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== al volver a pedirla: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== tras guardar: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== final: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+== marcas y firma después
+/Applications/Nota.app/Contents/_CodeSignature/CodeResources: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/_CodeSignature/CodeDirectory: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/_CodeSignature/CodeSignature: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/_CodeSignature/CodeRequirements: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/_CodeSignature: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/MacOS/nota: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/MacOS/nota-bin: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/MacOS: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Resources/en.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Resources/es.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Resources/Nota.icns: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Resources: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Resources: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature/CodeResources: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/_CodeSignature: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/de.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/de.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/he.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/he.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ar.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ar.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/el.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/el.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ja.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ja.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fa.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fa.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/uk.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/uk.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_CN.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_CN.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nb.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nb.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/es.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/es.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/is.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/is.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sl.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sl.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/da.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/da.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/it.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/it.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sk.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sk.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sv.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/sv.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ReleaseNotesColorStyle.css: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/cs.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/cs.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ko.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ko.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Base.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Base.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hu.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hu.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_HK.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_HK.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/tr.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/tr.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pl.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pl.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_TW.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/zh_TW.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-BR.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-BR.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/vi.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/vi.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ru.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ru.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdatePermissionPrompt.nib: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/SUUpdateAlert.nib: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fr.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fr.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fi.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/fi.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nl.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nl.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/th.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/th.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nn.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/nn.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-PT.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/pt-PT.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ro.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ro.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Info.plist: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hr.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/hr.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ca.lproj/Sparkle.strings: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/ca.lproj: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature/CodeResources: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/_CodeSignature: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/Info.plist: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/PkgInfo: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Autoupdate: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Updater.app: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Sparkle: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks/Sparkle.framework: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Frameworks: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents/Info.plist: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app/Contents: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+/Applications/Nota.app: com.apple.quarantine: 00c1;6b34fc0f;Safari;
+--prepared:/Applications/Nota.app/Contents/MacOS/nota-bin
+--validated:/Applications/Nota.app/Contents/MacOS/nota-bin
+--prepared:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+--prepared:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--validated:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--prepared:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--validated:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--validated:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+/Applications/Nota.app: valid on disk
+/Applications/Nota.app: satisfies its Designated Requirement
+/Applications/Nota.app: rejected
+== abierta otra vez a mano: en disco 1.0; procesos 
+19667 19196 open /Applications/Nota.app
+19672     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/0EA55BEF-B9C8-4E00-A772-D2E685FD9478/d/Nota.app/Contents/MacOS/nota
+20052     1 /bin/sh /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota
+20056 20052 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/AppTranslocation/AC0E2FE5-46A5-4249-AAAA-94F3EBE2F755/d/Nota.app/Contents/MacOS/nota-bin
+Timestamp               Ty Process[PID:TID]
