@@ -144,7 +144,7 @@ impl History {
             None => names(true),
         };
         self.redo.set_icon_name(icon);
-        self.redo.set_tooltip_text(Some(tooltip));
+        self.redo.set_tooltip_text(Some(&tooltip));
         self.redo.set_dropdown_tooltip(list);
         self.redo.set_detailed_action_name(&self.redo_action());
         for (part, name) in [(self.redo.first_child(), name), (self.redo.last_child(), list)] {
