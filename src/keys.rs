@@ -47,7 +47,7 @@ pub fn state(key: Key, state: ModifierType) -> ModifierType {
 /// Lo mismo al editar un texto que dibuja la app, donde en Mac también cambian las flechas y borrar.
 /// Los campos de GTK ya lo hacen solos.
 ///
-/// Opción va por palabras; Cmd, al principio o al final de la línea o del documento.
+/// Opción va por palabras o por párrafos; Cmd, al principio o al final de la línea o del documento.
 pub fn text(key: Key, state: ModifierType) -> (Key, ModifierType) {
     editing(key, state, MAC)
 }
@@ -121,11 +121,11 @@ fn editing(key: Key, state: ModifierType, mac: bool) -> (Key, ModifierType) {
     }
     let (command, option, control) = (state.contains(META), state.contains(ALT), state.contains(CONTROL));
     let bare = state - META - ALT;
-    let sides = matches!(key, Key::Left | Key::KP_Left | Key::Right | Key::KP_Right);
+    let moves = matches!(key, Key::Left | Key::KP_Left | Key::Right | Key::KP_Right | Key::Up | Key::KP_Up | Key::Down | Key::KP_Down);
     let erases = matches!(key, Key::BackSpace | Key::Delete | Key::KP_Delete);
     match key {
         _ if control => {}
-        _ if option && !command && (sides || erases) => return (key, bare | CONTROL),
+        _ if option && !command && (moves || erases) => return (key, bare | CONTROL),
         Key::Left | Key::KP_Left if command && !option => return (Key::Home, bare),
         Key::Right | Key::KP_Right if command && !option => return (Key::End, bare),
         Key::Up | Key::KP_Up if command && !option => return (Key::Home, bare | CONTROL),
@@ -196,6 +196,7 @@ mod tests {
             (Key::Left, ALT, (Key::Left, CONTROL)),
             (Key::Right, ALT | SHIFT, (Key::Right, CONTROL | SHIFT)),
             (Key::BackSpace, ALT, (Key::BackSpace, CONTROL)),
+            (Key::Up, ALT, (Key::Up, CONTROL)),
             (Key::Left, META, (Key::Home, NONE)),
             (Key::Right, META | SHIFT, (Key::End, SHIFT)),
             (Key::Up, META, (Key::Home, CONTROL)),
