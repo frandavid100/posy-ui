@@ -20,14 +20,12 @@ case $1 in
     flatpak build-init "$work" io.github.frandavid100.posy.pruebas org.gnome.Platform org.gnome.Platform "$version"
     ;;
   pruebas)
-    export -f run
-    export work root
     cargo test --locked --no-run --message-format=json | jq -r 'select(.profile.test and .executable) | .executable' > "$work.txt"
     test -s "$work.txt"
     failed=0
     while read -r test; do
       echo "== $(basename "$test")"
-      xvfb-run -a bash -c 'run "$0"' "$test" < /dev/null || failed=1
+      xvfb-run -a "$root/.github/gnome.sh" usar "$test" < /dev/null || failed=1
     done < "$work.txt"
     exit $failed
     ;;

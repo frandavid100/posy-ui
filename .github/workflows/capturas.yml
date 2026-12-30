@@ -16,31 +16,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev librsvg2-common flatpak jq xvfb xauth imagemagick x11-utils fonts-inter adwaita-icon-theme
       - run: .github/gnome.sh instalar
-      - run: cargo build --locked --examples
-      - run: |
-          mkdir -p salida; export LANGUAGE=es
-          one() { # número nombre ejemplo variables
-            export DISPLAY=:$1; Xvfb $DISPLAY -screen 0 1000x760x24 >/dev/null 2>&1 & X=$!
-            sleep 2
-            if [ $5 = 51 ]; then env $4 bash -c '.github/gnome.sh usar env '"$4"' target/debug/examples/'$3 > salida/$2-$5.txt 2>&1 & else env $4 LC_ALL=C.UTF-8 GSK_RENDERER=cairo target/debug/examples/$3 > salida/$2-$5.txt 2>&1 & fi
-            A=$!; sleep 12; import -window root salida/$2-$5.png; kill $A $X 2>/dev/null || true
-          }
-          n=200
-          while read -r name example vars; do for v in 46 51; do n=$((n+1)); (one $n $name $example "$vars" $v) & sleep 1; done; done <<'L'
-          barra demo SELECCION=table
-          atajos demo DIALOGO=atajos
-          acerca demo DIALOGO=acerca
-          cerrar demo DIALOGO=cerrar
-          varios demo DIALOGO=varios
-          perdidas demo DIALOGO=perdidas
-          contrasena demo DIALOGO=contraseña
-          personalizar demo DIALOGO=barra
-          inicio panel VISTA=inicio
-          estructura panel VISTA=estructura
-          revision panel VISTA=revision
-          comparar panel VISTA=comparar
-          L
-          wait $(jobs -p) || true
       - run: .github/gnome.sh pruebas > salida/pruebas.txt 2>&1 || true
       - if: always()
         run: |
