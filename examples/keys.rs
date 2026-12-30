@@ -1,6 +1,6 @@
 //! Para probar los atajos en cada sistema: una zona que escribe lo que le llega, y un campo de GTK.
 use adw::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 use posy_ui::{History, Zoom, keys, shortcuts};
 
 /// Los de Stem y Petal.
@@ -29,14 +29,13 @@ fn main() -> glib::ExitCode {
 
 fn build(app: &adw::Application) {
     let window = adw::ApplicationWindow::builder().application(app).title("Teclas").default_width(900).default_height(640).build();
-    let rows: Vec<_> = ACTIONS.iter().map(|(name, keys)| (name.to_string(), *keys)).collect();
     for (name, accelerators) in ACTIONS {
         let action = gio::SimpleAction::new(name, None);
-        let (weak, rows) = (window.downgrade(), rows.clone());
+        let weak = window.downgrade();
         action.connect_activate(move |action, _| {
             println!("orden {}", action.name());
             if let Some(window) = weak.upgrade().filter(|_| action.name() == "shortcuts") {
-                shortcuts::show(&window, &[("Archivo", rows.clone())]);
+                shortcuts::show(&window, &[("Archivo", ACTIONS)]);
             }
         });
         window.add_action(&action);
