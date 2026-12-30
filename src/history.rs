@@ -7,7 +7,10 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use crate::i18n::{fill as fill_text, text};
+use crate::{
+    i18n::{fill as fill_text, text},
+    keys,
+};
 
 /// Los pasos que enseña cada lista.
 const SHOWN: usize = 20;
@@ -137,11 +140,11 @@ impl History {
 
     fn show_redo(&self) {
         let (icon, name, tooltip, list) = match self.repeat.source() {
-            Some(_) => ("view-refresh-symbolic", text("Repeat Last Action"), text("Repeat Last Action"), text("Repeat History")),
+            Some(_) => ("view-refresh-symbolic", text("Repeat Last Action"), text("Repeat Last Action").into(), text("Repeat History")),
             None => names(true),
         };
         self.redo.set_icon_name(icon);
-        self.redo.set_tooltip_text(Some(tooltip));
+        self.redo.set_tooltip_text(Some(&tooltip));
         self.redo.set_dropdown_tooltip(list);
         self.redo.set_detailed_action_name(&self.redo_action());
         for (part, name) in [(self.redo.first_child(), name), (self.redo.last_child(), list)] {
@@ -178,12 +181,15 @@ impl History {
     }
 }
 
+const UNDO: &str = "<Control>z";
+const REDO: &str = "<Control><Shift>z";
+
 /// Icono, nombre, ayuda del botón y ayuda de su lista.
-fn names(redo: bool) -> (&'static str, &'static str, &'static str, &'static str) {
+fn names(redo: bool) -> (&'static str, &'static str, String, &'static str) {
     if redo {
-        ("edit-redo-symbolic", text("Redo"), text("Redo (Ctrl+Shift+Z)"), text("Redo History"))
+        ("edit-redo-symbolic", text("Redo"), keys::tip(text("Redo (Ctrl+Shift+Z)"), text("Redo"), REDO), text("Redo History"))
     } else {
-        ("edit-undo-symbolic", text("Undo"), text("Undo (Ctrl+Z)"), text("Undo History"))
+        ("edit-undo-symbolic", text("Undo"), keys::tip(text("Undo (Ctrl+Z)"), text("Undo"), UNDO), text("Undo History"))
     }
 }
 
@@ -198,7 +204,7 @@ fn fill(menu: &gio::Menu, steps: &[Option<String>], redo: bool, action: &str) {
         let item = gio::MenuItem::new(Some(&label), None);
         item.set_action_and_target_value(Some("posy-history.travel"), Some(&(count as u32).to_variant()));
         if count == 1 {
-            item.set_attribute_value("accel", Some(&if redo { "<Control><Shift>z" } else { "<Control>z" }.to_variant()));
+            item.set_attribute_value("accel", Some(&keys::accel(if redo { REDO } else { UNDO }).to_variant()));
         }
         menu.append_item(&item);
     }

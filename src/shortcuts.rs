@@ -3,10 +3,10 @@
 use adw::prelude::*;
 use gtk::glib;
 
-use crate::i18n::text;
+use crate::{i18n::text, keys};
 
 /// Enseña los atajos por grupos. Cada uno lleva su nombre y sus teclas, como `"<Control>s"`; si
-/// tiene varias, separadas por espacios. A los nombres se les quitan los puntos suspensivos.
+/// tiene varias, separadas por espacios. En Mac salen las suyas, con Cmd. A los nombres se les quitan los puntos suspensivos.
 pub fn show<T: AsRef<str>, R: AsRef<[(T, &'static str)]>>(parent: &impl IsA<gtk::Window>, groups: &[(T, R)]) {
     let modern = adw::minor_version() >= 8;
     let builder = gtk::Builder::new();
@@ -27,8 +27,8 @@ fn describe<T: AsRef<str>, R: AsRef<[(T, &'static str)]>>(groups: &[(T, R)], mod
     let mut body = String::new();
     for (title, items) in groups {
         body += &format!(r#"<child><object class="{group}">{}"#, property("title", title.as_ref()));
-        for (title, keys) in items.as_ref() {
-            let (title, keys) = (property("title", title.as_ref()), property("accelerator", keys));
+        for (title, accelerators) in items.as_ref() {
+            let (title, keys) = (property("title", title.as_ref()), property("accelerator", &keys::accel(accelerators)));
             body += &format!(r#"<child><object class="{item}">{title}{keys}</object></child>"#);
         }
         body += "</object></child>";

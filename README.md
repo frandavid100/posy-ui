@@ -301,6 +301,32 @@ posy_ui::shortcuts::show(&window, &[
 - Primero «Archivo», después los grupos propios de la app y al final «Interfaz».
 - Se abre con Ctrl+?, que pone la app.
 
+## Teclas de cada sistema
+
+En Mac los atajos van con Cmd. La app los escribe siempre como en Linux y `keys` los pasa a los de Mac;
+en Linux y en Windows no cambia nada.
+
+```rust
+keys::set_accels(&app, "win.save", &["<Control>s"]); // en vez de app.set_accels_for_action
+item.set_attribute_value("accel", Some(&keys::accel("<Control>z").to_variant()));
+button.set_tooltip_text(Some(&format!("{} ({})", t!("Bold"), keys::label("<Control>b"))));
+
+// Un clic o la rueda.
+let command = gesture.current_event_state().contains(keys::COMMAND);
+// Una tecla: a partir de aquí Cmd llega como Ctrl, y lo demás sigue igual.
+let state = keys::state(key, state);
+```
+
+- `shortcuts::show` y las demás piezas ya enseñan las teclas de cada sistema: se les pasan las de Linux.
+- `keys::text(key, state)` sustituye a `keys::state` al editar un texto que dibuja la app: además, Opción
+  con una flecha va por palabras o por párrafos y Cmd, al principio o al final. Los campos de GTK ya lo hacen solos.
+- `keys::writes(state)` dice si una letra se escribe. En Mac, Opción sirve para escribir (la arroba, los
+  corchetes), así que no hay que descartarla. Se le pasan los modificadores del evento, sin convertir.
+- `keys::free_digits(&tabs)`, si la app usa Ctrl con un número: en Mac, `AdwTabView` se queda con Cmd+1.
+- En Mac cambian de tecla Reemplazar (Mayús+Cmd+H, porque Cmd+H oculta la app) y Pantalla completa
+  (Control+Cmd+F, porque F11 enseña el escritorio). Siguen con Control las pestañas, las hojas (Re Pág y
+  Av Pág), Ctrl+Espacio y Ctrl+M, porque allí Cmd con esas teclas es del sistema.
+
 ## Acerca de
 
 ```rust

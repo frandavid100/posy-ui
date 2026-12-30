@@ -1,7 +1,7 @@
 //! El zoom en el menú del documento: un solo desplegable con todas las opciones.
 use gtk::{gio, glib, prelude::*};
 
-use crate::{i18n::text, style};
+use crate::{i18n::text, keys, style};
 
 const LEVELS: [u32; 6] = [50, 75, 100, 125, 150, 200];
 /// El borde interior de la lista, en `style.rs`.
@@ -24,7 +24,8 @@ impl Zoom {
         let popover = gtk::Popover::builder().child(&list).css_classes(["posy-menu"]).build();
 
         // Los dos pasos van primero y no cierran la lista, para poder repetirlos.
-        for (name, keys, action) in [(text("Zoom In"), "Ctrl++", more), (text("Zoom Out"), "Ctrl+−", less)] {
+        let shown = |linux: &str, keys| if cfg!(target_os = "macos") { keys::label(keys) } else { linux.into() };
+        for (name, keys, action) in [(text("Zoom In"), shown("Ctrl++", "<Control>plus"), more), (text("Zoom Out"), shown("Ctrl+−", "<Control>minus"), less)] {
             let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
             content.append(&gtk::Label::builder().label(name).xalign(0.0).hexpand(true).build());
             content.append(&gtk::Label::builder().label(keys).css_classes(["dim-label"]).build());
