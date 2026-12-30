@@ -278,3 +278,6 @@ msgstr "Proteger"
 
 msgid "Repeat Password"
 msgstr "Repite la contraseña"
+
+msgid "Check for Updates Automatically"
+msgstr "Buscar actualizaciones automáticamente"

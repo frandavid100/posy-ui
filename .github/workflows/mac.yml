@@ -1,0 +1,36 @@
+name: mac
+on:
+  push:
+    branches: [claude/actualizar-mac]
+    paths: ['.github/**', 'src/**', 'examples/**', 'Cargo.*']
+permissions:
+  contents: write
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        tipo: [directo, lanzador]
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew update --quiet
+          brew install --quiet pkgconf gettext gtk4 libadwaita adwaita-icon-theme librsvg
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: bash .github/mac/run.sh ${{ matrix.tipo }}
+      - if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          rm -rf mac-out-${{ matrix.tipo }}
+          mv mac-out mac-out-${{ matrix.tipo }}
+          git add -Af mac-out-*
+          git commit -qm "Salida de la prueba en Mac (${{ matrix.tipo }})"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && break; sleep 3; done
