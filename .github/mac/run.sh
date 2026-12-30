@@ -10,7 +10,7 @@ version() { defaults read $APP/Contents/Info.plist CFBundleVersion; }
 pids() { pgrep -f "$APP/Contents/MacOS" | tr '\n' ' '; }
 state() { say "$1: en disco $(version); procesos $(pids)"; note sh -c "ps -axo pid,ppid,command | grep -i 'Nota.app\|Autoupdate\|Updater.app' | grep -v grep"; }
 main_pid() { pgrep -f "$APP/Contents/MacOS/nota-bin" || pgrep -f "$APP/Contents/MacOS/nota"; }
-start() { open $APP --stdout "$OUT/$1.txt" --stderr "$OUT/$1.txt" --args "${@:2}"; for _ in $(seq 60); do [ -n "$(main_pid)" ] && break; sleep 0.5; done; sleep 12; }
+start() { open $APP --stdout "$OUT/$1.txt" --stderr "$OUT/$1.txt" --args "${@:2}" & for _ in $(seq 60); do [ -n "$(main_pid)" ] && break; sleep 0.5; done; sleep 12; }
 front() { note /tmp/drive "front $(main_pid | tail -1)"; }
 finish() { pkill -f $APP/Contents/MacOS; sleep 2; pkill -f 'Sparkle.*Autoupdate|Updater.app'; rm -rf ~/Library/Caches/$ID; sleep 1; }
 serve() { rm -rf $W/sitio; cp -R $W/$1 $W/sitio; }
@@ -52,7 +52,8 @@ http.server.ThreadingHTTPServer(("localhost", 8123), functools.partial(http.serv
 install() { rm -rf $APP; ditto $W/1/Nota.app $APP; }
 say "Gatekeeper con una descarga recién hecha, sin aprobar"
 install; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $APP; note spctl -a -vv $APP
-(open $APP; sleep 6; shot 0-primera-descarga); say "se abre sin aprobar: $(pids)"; finish; key 53
+# `open` no vuelve hasta que alguien contesta al aviso.
+open $APP & sleep 8; shot 0-primera-descarga; state "sin aprobar"; key 53; finish; killall CoreServicesUIAgent
 # Lo que deja «Abrir igualmente»: la marca de aprobada por el usuario.
 install; xattr -w -r com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" $APP
 defaults delete $ID 2>/dev/null
@@ -73,6 +74,6 @@ front; key "32 cmd" 4; shot 4e-otra-vez; key 36 5; shot 4f-otra-vez; state "al v
 key 36 12; shot 5-actualizada; state "tras guardar"
 for _ in $(seq 10); do [ "$(version)" = 2.0 ] && [ -n "$(main_pid)" ] && break; sleep 2; done; sleep 10; front; sleep 2; shot 5b-actualizada; state "final"
 say "marcas y firma después"; note xattr -lr $APP; note codesign --verify --deep --strict -vv $APP; note spctl -a -vv $APP
-finish; note open $APP; sleep 12; shot 6-segunda-vez; state "abierta otra vez a mano"
-note sh -c "log show --last 10m --predicate 'process == \"Autoupdate\" OR process == \"syspolicyd\" AND eventMessage CONTAINS \"Nota\"' --style compact | tail -60"
+finish; open $APP & sleep 12; shot 6-segunda-vez; state "abierta otra vez a mano"
+note sh -c "log show --last 6m --predicate 'process == \"Autoupdate\" OR process == \"syspolicyd\" AND eventMessage CONTAINS \"Nota\"' --style compact | tail -60"
 finish; rm -f $W/clave $W/k.der
