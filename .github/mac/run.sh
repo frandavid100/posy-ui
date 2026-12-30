@@ -44,6 +44,7 @@ cp $W/bueno/appcast.xml "$OUT/appcast.xml"
 say "tamaños en KB"; note du -sk $W/1/Nota.app/Contents/Frameworks/Sparkle.framework; note ls -l $W/bueno
 ditto -c -k $W/1/Nota.app/Contents/Frameworks/Sparkle.framework $W/marco.zip; note ls -l $W/marco.zip
 
+pkill -f http.server; sleep 1
 (cd /tmp && python3 -c '
 import http.server, functools
 http.server.ThreadingHTTPServer(("localhost", 8123), functools.partial(http.server.SimpleHTTPRequestHandler, directory="/tmp/prueba/sitio")).serve_forever()' 2> "$OUT/servidor.txt" &)
