@@ -1,0 +1,2 @@
+
+(demo:3229): Gdk-WARNING **: 08:05:36.427: gdk_frame_timings_presented() called on skipped frame.

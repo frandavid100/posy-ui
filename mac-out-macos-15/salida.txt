@@ -1,0 +1,13 @@
+62 55 900 620
+
+(keys:3703): Gdk-WARNING **: 08:05:57.544: gdk_frame_timings_presented() called on skipped frame.
+62 47 900 640
+== key 100
+== key 53
+== key 101
+== key 53
+== key 97
+== key 45 cmd
+== key 4 cmd
+orden new
+visible: false
