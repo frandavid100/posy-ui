@@ -1,0 +1,122 @@
+== sistema
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+System Integrity Protection status: disabled.
+assessments enabled
+Warning: found mismatch code signing identity between file:///tmp/prueba/bueno/Nota-1.0.zip 1.0 and file:///tmp/prueba/bueno/Nota-2.0.zip 2.0
+Wrote 2 new updates, updated 0 existing updates, and removed 0 old updates in appcast.xml
+Wrote 1 new update, updated 0 existing updates, and removed 0 old updates in appcast.xml
+== tamaños en KB
+2448	/tmp/prueba/1/Nota.app/Contents/Frameworks/Sparkle.framework
+total 5224
+-rw-r--r--  1 runner  wheel     2565 Dec 30 14:09 appcast.xml
+-rw-r--r--  1 runner  wheel  1330626 Dec 30 14:09 Nota-1.0.zip
+-rw-r--r--  1 runner  wheel      132 Dec 30 14:09 Nota-2.0.html
+-rw-r--r--  1 runner  wheel  1330627 Dec 30 14:09 Nota-2.0.zip
+-rw-r--r--  1 runner  wheel     1106 Dec 30 14:09 Nota2.0-1.0.delta
+-rw-r--r--  1 runner  wheel  858716 Dec 30 14:09 /tmp/prueba/marco.zip
+== 1. Aviso al abrir, sin pedirlo
+== tras abrir: en disco 1.0; procesos 3146 
+ 3146     1 /Applications/Nota.app/Contents/MacOS/nota
+== 2. Descarga alterada
+132 107 760 520
+== tras la descarga alterada: en disco 1.0; procesos 3821 
+ 3821     1 /Applications/Nota.app/Contents/MacOS/nota
+ 4585     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 4586     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+== 3. Preferencias
+132 107 760 520
+{
+    NSTreatUnknownArgumentsAsOpen = NO;
+    "NSWindow Frame SUUpdateAlert2" = "246 273 532 398 0 0 1024 743 ";
+    SUEnableAutomaticChecks = 0;
+    SUHasLaunchedBefore = 1;
+    SULastCheckTime = "2026-12-30 14:10:10 +0000";
+    SUUpdateGroupIdentifier = 2452669090;
+}
+== peticiones con la búsqueda quitada: 0
+== 4. Actualizar con cambios sin guardar
+132 107 760 520
+== con la pregunta en pantalla: en disco 1.0; procesos 6207 
+ 6207     1 /Applications/Nota.app/Contents/MacOS/nota --cambios
+ 6879     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 6880     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+== tras cancelar: en disco 1.0; procesos 6207 
+ 6207     1 /Applications/Nota.app/Contents/MacOS/nota --cambios
+ 6879     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 6880     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+132 107 760 520
+== al volver a pedirla: en disco 1.0; procesos 6207 
+ 6207     1 /Applications/Nota.app/Contents/MacOS/nota --cambios
+ 6879     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 6880     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+== tras aceptar otra vez: en disco 1.0; procesos 6207 
+ 6207     1 /Applications/Nota.app/Contents/MacOS/nota --cambios
+ 6879     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 6880     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+== tras salir y guardar: en disco 1.0; procesos 6207 
+ 6207     1 /Applications/Nota.app/Contents/MacOS/nota --cambios
+ 6879     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 6880     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+132 107 760 520
+== final: en disco 1.0; procesos 6207 
+ 6207     1 /Applications/Nota.app/Contents/MacOS/nota --cambios
+ 6879     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate /Applications/Nota.app io.github.frandavid100.posy.updates application /Users/runner runner 0
+ 6880     1 /Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater /Applications/Nota.app 0
+== marcas y firma después
+ 109  com.apple.quarantine: 01c1;6b351082;Safari;
+--prepared:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+--prepared:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--validated:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Autoupdate
+--prepared:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--validated:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/Updater.app
+--validated:/Applications/Nota.app/Contents/Frameworks/Sparkle.framework/Versions/Current/.
+/Applications/Nota.app: valid on disk
+/Applications/Nota.app: satisfies its Designated Requirement
+/Applications/Nota.app: rejected
+== abierta otra vez a mano: en disco 2.0; procesos 9612 
+ 9612     1 /Applications/Nota.app/Contents/MacOS/nota
+Timestamp               Ty Process[PID:TID]
+2026-12-30 14:10:21.221 A  Autoupdate[4585:411a] (libsystem_info.dylib) Retrieve User by ID
+2026-12-30 14:10:21.224 Df Autoupdate[4585:411a] [com.apple.xpc:connection] [0x12ff04b30] activating connection: mach=true listener=true peer=false name=io.github.frandavid100.posy.updates-spki
+2026-12-30 14:10:21.224 Df Autoupdate[4585:411a] [com.apple.xpc:connection] [0x12ff04c50] activating connection: mach=true listener=true peer=false name=io.github.frandavid100.posy.updates-spkp
+2026-12-30 14:10:21.225 A  Autoupdate[4585:4120] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-30 14:10:21.225 E  Autoupdate[4585:4120] [com.apple.libsqlite3:logging-persist] cannot open file at line 49455 of [1b37c146ee]
+2026-12-30 14:10:21.225 E  Autoupdate[4585:4120] [com.apple.libsqlite3:logging-persist] os_unix.c:49455: (2) open(/private/var/db/DetachedSignatures) - No such file or directory
+2026-12-30 14:10:21.226 Df Autoupdate[4585:411a] [com.apple.xpc:connection] [0x12ff04d70] activating connection: mach=false listener=false peer=true name=io.github.frandavid100.posy.updates-spki.peer[3821].0x12ff04d70
+2026-12-30 14:10:21.233 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Error: bookmark data for update download is stale.. but still continuing.
+2026-12-30 14:10:21.233 A  Autoupdate[4585:411a] (libsystem_info.dylib) Retrieve Group by ID
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] EdDSA signature does not match. Data of the update being checked is different than data that has been signed, or the public key and the private key are not from the same set. The downloaded update (F5961E0E-1637-4E90-82CC-6AC2088C92B4.0.zip) is likely not signed correctly because the file has the expected content length (1330627 bytes) which matches the appcast item.
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Failed to validate update archive with (Ed)DSA signing. Trying fallback with Apple Developer ID code signing verification: Error Domain=SUSparkleErrorDomain Code=3002 "EdDSA signature does not match. Data of the update being checked is different than data that has been signed, or the public key and the private key are not from the same set. The downloaded update (F5961E0E-1637-4E90-82CC-6AC2088C92B4.0.zip) is likely not signed correctly because the file has the expected content length (1330627 bytes) which matches the appcast item." UserInfo={NSLocalizedDescription=EdDSA signature does not match. Data of the update being checked is different than data that has been signed, or the public key and the private key are not from the same set. The downloaded update (F5961E0E-1637-4E90-82CC-6AC2088C92B4.0.zip) is likely not signed correctly because the file has the expected content length (1330627 bytes) which matches the appcast item.}
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Failed to validate update archive with Developer ID code signing fallback: Error Domain=SUSparkleErrorDomain Code=2 "The download archive cannot be validated with Apple Developer ID code signing as fallback (after (Ed)DSA verification has failed). The team identifier could not be retrieved from the original app: /Applications/Nota.app" UserInfo={NSLocalizedDescription=The download archive cannot be validated with Apple Developer ID code signing as fallback (after (Ed)DSA verification has failed). The team identifier could not be retrieved from the original app: /Applications/Nota.app}
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Failed to unarchive file
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Error: (Ed)DSA signature validation before unarchiving failed for update /Users/runner/Library/Caches/io.github.frandavid100.posy.updates/org.sparkle-project.Sparkle/Installation/zgX7vFf7r/F5961E0E-1637-4E90-82CC-6AC2088C92B4.0.zip (null) (URL (null))
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Error: EdDSA signature does not match. Data of the update being checked is different than data that has been signed, or the public key and the private key are not from the same set. The downloaded update (F5961E0E-1637-4E90-82CC-6AC2088C92B4.0.zip) is likely not signed correctly because the file has the expected content length (1330627 bytes) which matches the appcast item. (null) (URL (null))
+2026-12-30 14:10:21.240 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Error: The download archive cannot be validated with Apple Developer ID code signing as fallback (after (Ed)DSA verification has failed). The team identifier could not be retrieved from the original app: /Applications/Nota.app (null) (URL (null))
+2026-12-30 14:10:21.339 Df Autoupdate[4585:4120] [com.apple.xpc:connection] [0x131805370] activating connection: mach=false listener=false peer=true name=io.github.frandavid100.posy.updates-spkp.peer[4586].0x131805370
+2026-12-30 14:10:31.724 Df Autoupdate[4585:4120] [com.apple.xpc:connection] [0x12ff04d70] invalidated because the client process (pid 3821) either cancelled the connection or exited
+2026-12-30 14:10:31.724 E  Autoupdate[4585:411a] [org.sparkle-project.Sparkle:Sparkle] Error: Invalidation on remote port being called, and installation is not close enough to completion! (null) (URL (null))
+2026-12-30 14:10:31.725 Df Autoupdate[4585:411a] [com.apple.xpc:connection] [0x12ff04b30] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-30 14:10:31.725 Df Autoupdate[4585:411a] [com.apple.xpc:connection] [0x131805370] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-30 14:10:31.725 Df Autoupdate[4585:411a] [com.apple.xpc:connection] [0x12ff04c50] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-30 14:12:10.799 A  Autoupdate[6879:5b4f] (libsystem_info.dylib) Retrieve User by ID
+2026-12-30 14:12:10.800 Df Autoupdate[6879:5b4f] [com.apple.xpc:connection] [0x13a7049e0] activating connection: mach=true listener=true peer=false name=io.github.frandavid100.posy.updates-spki
+2026-12-30 14:12:10.800 Df Autoupdate[6879:5b4f] [com.apple.xpc:connection] [0x13a604500] activating connection: mach=true listener=true peer=false name=io.github.frandavid100.posy.updates-spkp
+2026-12-30 14:12:10.800 A  Autoupdate[6879:5b51] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-30 14:12:10.801 E  Autoupdate[6879:5b51] [com.apple.libsqlite3:logging-persist] cannot open file at line 49455 of [1b37c146ee]
+2026-12-30 14:12:10.801 E  Autoupdate[6879:5b51] [com.apple.libsqlite3:logging-persist] os_unix.c:49455: (2) open(/private/var/db/DetachedSignatures) - No such file or directory
+2026-12-30 14:12:10.801 Df Autoupdate[6879:5b4f] [com.apple.xpc:connection] [0x13b805230] activating connection: mach=false listener=false peer=true name=io.github.frandavid100.posy.updates-spki.peer[6207].0x13b805230
+2026-12-30 14:12:10.804 E  Autoupdate[6879:5b4f] [org.sparkle-project.Sparkle:Sparkle] Error: bookmark data for update download is stale.. but still continuing.
+2026-12-30 14:12:10.804 A  Autoupdate[6879:5b4f] (libsystem_info.dylib) Retrieve Group by ID
+2026-12-30 14:12:10.806 Df Autoupdate[6879:5b4f] [org.sparkle-project.Sparkle:Sparkle] OK: EdDSA signature is correct for update
+2026-12-30 14:12:10.849 Df Autoupdate[6879:5b52] [com.apple.xpc:connection] [0x13a707c00] activating connection: mach=false listener=false peer=true name=io.github.frandavid100.posy.updates-spkp.peer[6880].0x13a707c00
+2026-12-30 14:12:10.861 A  Autoupdate[6879:5b52] (libsystem_info.dylib) Retrieve Group by ID
+2026-12-30 14:13:52.619 Df Autoupdate[6879:5b51] [com.apple.xpc:connection] [0x13b805230] invalidated because the client process (pid 6207) either cancelled the connection or exited
+2026-12-30 14:13:52.637 Df Autoupdate[6879:5b4f] [com.apple.xpc:connection] [0x13a7049e0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-30 14:13:52.637 Df Autoupdate[6879:5b4f] [com.apple.xpc:connection] [0x13a707c00] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-30 14:13:52.637 Df Autoupdate[6879:5b4f] [com.apple.xpc:connection] [0x13a604500] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+== 7. Abierta sin arrastrarla a Aplicaciones
+132 107 760 520
+== sin mover: en disco 1.0; procesos 
+10339     1 /private/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/AppTranslocation/022E2261-86C0-4347-B19B-2F9BDE061737/d/Nota.app/Contents/MacOS/nota
