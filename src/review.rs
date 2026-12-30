@@ -8,6 +8,7 @@ use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{
     i18n::{fill, text},
+    keys,
     rows::{self, List, Rows},
     style,
 };
@@ -473,7 +474,7 @@ impl State {
             move |_, key, _, state| {
                 match key {
                     gdk::Key::Escape => cancel.emit_clicked(),
-                    gdk::Key::Return | gdk::Key::KP_Enter if state.contains(gdk::ModifierType::CONTROL_MASK) => {
+                    gdk::Key::Return | gdk::Key::KP_Enter if state.contains(keys::COMMAND) => {
                         if send.is_sensitive() {
                             send.emit_clicked();
                         }

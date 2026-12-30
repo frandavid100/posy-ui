@@ -1,0 +1,29 @@
+name: mac
+on:
+  push:
+    branches: [teclas-mac]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew update --quiet
+          brew install --quiet pkgconf gettext gtk4 libadwaita adwaita-icon-theme librsvg
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --lib keys
+      - run: cargo build --locked --example keys
+      - run: bash .github/mac/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac
+          path: mac-out

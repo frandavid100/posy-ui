@@ -6,6 +6,7 @@ pub mod dialogs;
 pub mod history;
 pub mod i18n;
 pub mod icons;
+pub mod keys;
 pub mod losses;
 pub mod menu;
 pub mod outline;
