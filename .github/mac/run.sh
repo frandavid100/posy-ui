@@ -12,10 +12,13 @@ state() { say "$1: en disco $(version); procesos $(pids)"; note sh -c "ps -axo p
 main_pid() { pgrep -f "$APP/Contents/MacOS/nota-bin" || pgrep -f "$APP/Contents/MacOS/nota"; }
 start() { open $APP --stdout "$OUT/$1.txt" --stderr "$OUT/$1.txt" --args "${@:2}" & for _ in $(seq 60); do [ -n "$(main_pid)" ] && break; sleep 0.5; done; sleep 12; }
 front() { note /tmp/drive "front $(main_pid | tail -1)"; }
-finish() { pkill -f $APP/Contents/MacOS; sleep 2; pkill -f 'Sparkle.*Autoupdate|Updater.app'; rm -rf ~/Library/Caches/$ID; sleep 1; }
+finish() { pkill -f Nota.app/Contents/MacOS; sleep 2; pkill -f 'Sparkle.*Autoupdate|Updater.app'; rm -rf ~/Library/Caches/$ID; sleep 1; }
 serve() { rm -rf $W/sitio; cp -R $W/$1 $W/sitio; }
 
 say "sistema"; note sw_vers; note csrutil status; note sudo spctl --global-enable; note spctl --status
+# En español, como lo vería David.
+defaults write -g AppleLanguages -array es-ES; defaults write -g AppleLocale es_ES
+launchctl setenv LANG es_ES.UTF-8; launchctl setenv LANGUAGE es
 swiftc -O .github/mac/drive.swift -o /tmp/drive || exit 1
 curl -sSL -o $W/sparkle.tar.xz https://github.com/sparkle-project/Sparkle/releases/download/2.11.2/Sparkle-2.11.2.tar.xz
 echo "5bf1bedbee125ed4de7fa2499969976ba5bd8e2a5bd0c2e3a6ad8757178ac528  $W/sparkle.tar.xz" | shasum -a 256 -c - || exit 1
@@ -44,18 +47,19 @@ cp $W/bueno/appcast.xml "$OUT/appcast.xml"
 say "tamaños en KB"; note du -sk $W/1/Nota.app/Contents/Frameworks/Sparkle.framework; note ls -l $W/bueno
 ditto -c -k $W/1/Nota.app/Contents/Frameworks/Sparkle.framework $W/marco.zip; note ls -l $W/marco.zip
 
-pkill -f http.server; sleep 1
-(cd /tmp && python3 -c '
-import http.server, functools
-http.server.ThreadingHTTPServer(("localhost", 8123), functools.partial(http.server.SimpleHTTPRequestHandler, directory="/tmp/prueba/sitio")).serve_forever()' 2> "$OUT/servidor.txt" &)
+sudo pkill -f servidor.py; sleep 1
+cat > $W/servidor.py <<'P'
+import functools, http.server, socketserver
+socketserver.TCPServer.allow_reuse_address = True
+http = functools.partial(http.server.SimpleHTTPRequestHandler, directory="/tmp/prueba/sitio")
+socketserver.ThreadingTCPServer(("127.0.0.1", 8123), http).serve_forever()
+P
+# Como root, macOS no pregunta por la red local.
+(sudo python3 $W/servidor.py 2>> "$OUT/servidor.txt" &)
 
-install() { rm -rf $APP; ditto $W/1/Nota.app $APP; }
-say "Gatekeeper con una descarga recién hecha, sin aprobar"
-install; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $APP; note spctl -a -vv $APP
-# `open` no vuelve hasta que alguien contesta al aviso.
-open $APP & sleep 8; shot 0-primera-descarga; state "sin aprobar"; key 53; finish; killall CoreServicesUIAgent
-# Lo que deja «Abrir igualmente»: la marca de aprobada por el usuario.
-install; xattr -w -r com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" $APP
+# Como la deja Finder al arrastrarla a Aplicaciones, y macOS tras «Abrir igualmente».
+moved() { rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w -r com.apple.quarantine "01c1;$(printf %x $(date +%s));Safari;" $APP; }
+moved
 defaults delete $ID 2>/dev/null
 
 say "1. Aviso al abrir, sin pedirlo"; serve malo; start 1-aviso; front; sleep 3; shot 1-aviso; state "tras abrir"
@@ -73,7 +77,16 @@ key 53 3; shot 4d-cancelada; state "tras cancelar"
 front; key "32 cmd" 4; shot 4e-otra-vez; key 36 5; shot 4f-otra-vez; state "al volver a pedirla"
 key 36 12; shot 5-actualizada; state "tras guardar"
 for _ in $(seq 10); do [ "$(version)" = 2.0 ] && [ -n "$(main_pid)" ] && break; sleep 2; done; sleep 10; front; sleep 2; shot 5b-actualizada; state "final"
-say "marcas y firma después"; note xattr -lr $APP; note codesign --verify --deep --strict -vv $APP; note spctl -a -vv $APP
+say "marcas y firma después"; note sh -c "xattr -lr $APP | cut -d: -f2- | sort | uniq -c"; note codesign --verify --deep --strict -vv $APP; note spctl -a -vv $APP
 finish; open $APP & sleep 12; shot 6-segunda-vez; state "abierta otra vez a mano"
 note sh -c "log show --last 6m --predicate 'process == \"Autoupdate\" OR process == \"syspolicyd\" AND eventMessage CONTAINS \"Nota\"' --style compact | tail -60"
-finish; rm -f $W/clave $W/k.der
+finish
+
+say "7. Abierta sin arrastrarla a Aplicaciones"
+rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w -r com.apple.quarantine "00c1;$(printf %x $(date +%s));Safari;" $APP
+defaults write $ID SULastCheckTime -date "$(date -u '+%Y-%m-%d %H:%M:%S +0000')"
+open $APP & sleep 14; P=$(pgrep -f Nota.app/Contents/MacOS | tail -1); note /tmp/drive "front $P"; key "32 cmd" 5; shot 7a-sin-mover; key 36 6; shot 7b-sin-mover; key 36 8; shot 7c-sin-mover; state "sin mover"; finish
+say "8. Primera descarga, sin aprobar"
+rm -rf $APP; ditto $W/1/Nota.app $APP; xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" $APP; note spctl -a -vv $APP
+open $APP & sleep 8; shot 8-primera-descarga; killall CoreServicesUIAgent; finish; kill $(jobs -p) 2>/dev/null
+rm -f $W/clave $W/k.der
