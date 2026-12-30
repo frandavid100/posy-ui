@@ -64,7 +64,7 @@ fn title(sidebar: &Sidebar) {
     for (layout, shown) in [("close,minimize,maximize:", false), (":minimize,maximize,close", true), ("close:", false), ("menu:close", true)] {
         settings.set_gtk_decoration_layout(Some(layout));
         settle();
-        assert_eq!(title.is_mapped(), shown, "{layout}");
+        assert_eq!(title.is_mapped(), shown && !cfg!(target_os = "macos"), "{layout}");
     }
     settings.set_gtk_decoration_layout(before.as_deref());
     settle();

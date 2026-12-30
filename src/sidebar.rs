@@ -255,9 +255,10 @@ impl State {
     }
 }
 
-/// Si cerrar, minimizar o maximizar van al principio de la cabecera: antes de los dos puntos.
+/// Si cerrar, minimizar o maximizar van al principio de la cabecera: antes de los dos puntos. En Mac
+/// siempre, porque los pone el sistema y GTK no lo refleja en `gtk-decoration-layout`.
 fn buttons_at_start(layout: &str) -> bool {
-    layout.split(':').next().is_some_and(|start| start.split(',').any(|button| ["close", "minimize", "maximize"].contains(&button.trim())))
+    cfg!(target_os = "macos") || layout.split(':').next().is_some_and(|start| start.split(',').any(|button| ["close", "minimize", "maximize"].contains(&button.trim())))
 }
 
 fn chooser(choice: &gtk::DropDown) -> gtk::Box {
