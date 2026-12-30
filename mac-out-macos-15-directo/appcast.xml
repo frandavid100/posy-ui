@@ -1,0 +1,34 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Nota</title>
+        <sparkle:bundleIdentifier>io.github.frandavid100.posy.updates</sparkle:bundleIdentifier>
+        <item>
+            <title>2.0</title>
+            <pubDate>Wed, 30 Dec 2026 13:32:58 +0000</pubDate>
+            <sparkle:version>2.0</sparkle:version>
+            <sparkle:shortVersionString>2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<h3>Novedades de la 2.0</h3><ul><li>La app se actualiza desde dentro.</li><li>Pregunta antes por los cambios sin guardar.</li></ul>
+]]></description>
+            <enclosure url="http://localhost:8123/Nota-2.0.zip" length="1330625" type="application/octet-stream" sparkle:edSignature="hVmvHoZK3jr/qQWTiRFyL5rwv7N6EbGNdfxM50LEsVDYIksQyjOgMTvXOxg9mtRwwJ9YDVn6NJqXJbe8UqXMCg=="></enclosure>
+            <sparkle:deltas>
+                <enclosure url="http://localhost:8123/Nota2.0-1.0.delta" sparkle:deltaFrom="1.0" length="1106" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="978944" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="BIKD/0C4qbyQQqIYB5wDPvotjJtEu23odknA3B7NK65bKIQVSoG/9VDCvE1K+AEtDMtrL39Aa0lrelAC5oepBQ=="></enclosure>
+            </sparkle:deltas>
+        </item>
+        <item>
+            <title>1.0</title>
+            <pubDate>Wed, 30 Dec 2026 13:32:56 +0000</pubDate>
+            <sparkle:version>1.0</sparkle:version>
+            <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="http://localhost:8123/Nota-1.0.zip" length="1330625" type="application/octet-stream" sparkle:edSignature="MfBFs1N0R4ByQbqejBqhcJv3ZBYjTX9AgocWDH2nahMLj5b1pE+A9NMa2o+u1+ieKJZS4XhOxJ0Wg6AIss5vAg=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: Tl8mjdj1f6CsbRT/8Nokrme/3MXZ0BwZ+Qmay+zRs4l0XaZjI1Dlgw3Aawew+2c9J+okaBkvYDdzAKwA/1G9CA==
+length: 2421
+-->
