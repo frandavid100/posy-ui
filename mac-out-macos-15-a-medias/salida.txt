@@ -1,0 +1,23 @@
+== sistema
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+System Integrity Protection status: disabled.
+assessments enabled
+Warning: found mismatch code signing identity between file:///tmp/prueba/bueno/Nota-1.0.zip 1.0 and file:///tmp/prueba/bueno/Nota-2.0.zip 2.0
+Wrote 2 new updates, updated 0 existing updates, and removed 0 old updates in appcast.xml
+Wrote 1 new update, updated 0 existing updates, and removed 0 old updates in appcast.xml
+== tamaños en KB
+2448	/tmp/prueba/1/Nota.app/Contents/Frameworks/Sparkle.framework
+total 5240
+-rw-r--r--  1 runner  wheel     2565 Dec 30 13:30 appcast.xml
+-rw-r--r--  1 runner  wheel  1332279 Dec 30 13:30 Nota-1.0.zip
+-rw-r--r--  1 runner  wheel      132 Dec 30 13:30 Nota-2.0.html
+-rw-r--r--  1 runner  wheel  1332280 Dec 30 13:30 Nota-2.0.zip
+-rw-r--r--  1 runner  wheel     1106 Dec 30 13:30 Nota2.0-1.0.delta
+-rw-r--r--  1 runner  wheel  858716 Dec 30 13:30 /tmp/prueba/marco.zip
+== 1. Aviso al abrir, sin pedirlo
+132 105 760 520
+== tras abrir: en disco 1.0; procesos 3227 
+ 3227     1 /Applications/Nota.app/Contents/MacOS/nota
+== 2. Descarga alterada
