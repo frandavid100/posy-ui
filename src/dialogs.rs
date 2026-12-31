@@ -161,6 +161,30 @@ pub async fn ask_losses(parent: &impl IsA<gtk::Widget>, reason: &str, parts: &[S
     }
 }
 
+/// Pregunta al guardar si otro programa ha cambiado el archivo desde que se abrió. Lo usa
+/// [`crate::FileWatch::before_saving`].
+pub async fn ask_changed(parent: &impl IsA<gtk::Widget>, name: &str) -> Losses {
+    let body = text("Another program has changed the file since you opened it. If you overwrite it, those changes will be lost. Save a copy to keep both versions.");
+    ask_copy(parent, &fill(text("Overwrite “{name}”?"), &[("name", name)]), body, text("Overwrite")).await
+}
+
+/// Pregunta antes de recargar un documento con cambios sin guardar. `Overwrite` es descartarlos.
+pub(crate) async fn ask_reload(parent: &impl IsA<gtk::Widget>, name: &str) -> Losses {
+    let body = text("The changes you have not saved will be lost. Save a copy to keep them.");
+    ask_copy(parent, &fill(text("Reload “{name}”?"), &[("name", name)]), body, text("Discard and Reload")).await
+}
+
+async fn ask_copy(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, overwrite: &str) -> Losses {
+    let dialog = adw::AlertDialog::new(Some(title), Some(body));
+    dialog.add_responses(&[("cancel", text("Cancel")), ("overwrite", overwrite), ("copy", text("Save a Copy…"))]);
+    dialog.set_response_appearance("overwrite", adw::ResponseAppearance::Destructive);
+    match ask(&dialog, parent, "copy").await.as_str() {
+        "copy" => Losses::Copy,
+        "overwrite" => Losses::Overwrite,
+        _ => Losses::Cancel,
+    }
+}
+
 /// Pide la contraseña de un archivo para abrirlo; `None` si se cancela. Con `wrong`, la anterior no
 /// era la buena.
 pub async fn ask_password(parent: &impl IsA<gtk::Widget>, name: &str, wrong: bool) -> Option<String> {

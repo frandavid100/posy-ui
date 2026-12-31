@@ -2,13 +2,13 @@
 //! `cargo run --example demo` enseña los de Stem; con `APP=petal`, los de Petal.
 use std::{
     cell::{Cell, OnceCell, RefCell},
-    rc::Rc,
+    rc::{Rc, Weak},
 };
 
 use adw::prelude::*;
 use gtk::{gio, glib};
 use posy_ui::{
-    About, Color, ElementMenu, Group, History, LossesButton, Palette, Placement, Room, Tool, Toolbar, Zoom,
+    About, Color, ElementMenu, FileWatch, Group, History, LossesButton, Palette, Placement, Room, Stamp, Tool, Toolbar, Zoom,
     dialogs::{self, Unsaved},
     icons, shortcuts,
 };
@@ -72,16 +72,43 @@ fn build(app: &adw::Application) {
 
     let view = adw::ToolbarView::builder().content(&middle).bottom_bar_style(adw::ToolbarStyle::RaisedBorder).build();
     view.add_top_bar(&header(&window));
+    let watch = watched();
+    view.add_top_bar(&watch.root);
     view.add_bottom_bar(&bar.root);
     window.set_content(Some(&view));
     window.set_size_request(300, 200);
     window.present();
-    if let Ok(which) = std::env::var("DIALOGO") {
-        if which == "barra" {
-            return bar.customize(&window);
+    let which = std::env::var("DIALOGO").unwrap_or_default();
+    match which.as_str() {
+        "" => {}
+        "barra" => return bar.customize(&window),
+        _ => {
+            let window = window.clone();
+            glib::spawn_future_local(async move { dialog(&window, &which).await });
         }
-        glib::spawn_future_local(async move { dialog(&window, &which).await });
     }
+    window.connect_destroy(move |_| {
+        let _ = &watch;
+    });
+}
+
+/// `ARCHIVO` es un archivo que cambiar desde fuera; con `SIN_GUARDAR`, el documento también ha
+/// cambiado, y con `AUTOGUARDADO` la app guarda sola.
+fn watched() -> Rc<FileWatch> {
+    let path = std::env::var("ARCHIVO").ok().map(std::path::PathBuf::from);
+    let this: Rc<OnceCell<Weak<FileWatch>>> = Rc::default();
+    let (weak, file) = (this.clone(), path.clone());
+    let reload = move || {
+        println!("recargar");
+        if let (Some(watch), Some(path)) = (weak.get().and_then(|w| w.upgrade()), &file) {
+            watch.follow(Some((path, Stamp::of(path))));
+        }
+    };
+    let watch = Rc::new(FileWatch::new(|| std::env::var_os("SIN_GUARDAR").is_some(), reload, || println!("guardar una copia")));
+    let _ = this.set(Rc::downgrade(&watch));
+    watch.set_autosave(std::env::var_os("AUTOGUARDADO").is_some());
+    watch.follow(path.as_deref().map(|path| (path, Stamp::of(path))));
+    watch
 }
 
 /// Un diálogo con datos inventados, según `DIALOGO`, y su respuesta.
@@ -107,6 +134,7 @@ async fn dialog(window: &adw::ApplicationWindow, which: &str) {
                 }
             }
         }
+        "cambiado" => println!("{:?}", dialogs::ask_changed(window, "gastos.xlsx").await),
         "contraseña" => println!("{:?}", dialogs::ask_protection(window, false, "").await),
         "cambiar-contraseña" => println!("{:?}", dialogs::ask_protection(window, true, "").await),
         "perdidas" => {

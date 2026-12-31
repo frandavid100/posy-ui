@@ -195,6 +195,41 @@ losses.hide(); // al guardar o cambiar de documento
   para una pérdida que solo es posible.
 - Leaf enseña ahí también lo que otras apps no verán de un ODT. Eso no está en la biblioteca.
 
+### Si otro programa cambia el archivo abierto
+
+`FileWatch` pone un aviso con «Recargar» y pregunta antes de pisar el cambio al guardar. Hay una por documento.
+
+```rust
+let watch = FileWatch::new(dirty, reload, save_copy); // ¿hay cambios sin guardar?, volver a abrirlo, guardar una copia
+view.add_top_bar(&watch.root);
+
+// Al abrir: cómo está, justo antes de leerlo.
+let stamp = Stamp::of(&path);
+let document = open(&path)?;
+watch.follow(Some((&path, stamp)));
+
+// Al guardar en su sitio.
+match watch.before_saving(&window, &path).await {
+    Losses::Cancel => return,
+    Losses::Copy => return save_copy().await,
+    Losses::Overwrite => {}
+}
+let saving = watch.saving(); // solo hace falta si se escribe en otro hilo
+write(&path).await?;
+watch.follow(Some((&path, Stamp::of(&path))));
+drop(saving);
+```
+
+- El guardado automático no pregunta: si `watch.changed()`, no escribe. Con `set_autosave(true)` el aviso dice
+  que está en pausa. Vuelve solo cuando se recarga, se sobrescribe o se guarda una copia.
+- Con cambios sin guardar, «Recargar» pregunta antes. `reload` solo se llama cuando ya se pueden descartar. Tiene que
+  leer el archivo entero antes de soltar el documento abierto: si falla, se queda el que había y se avisa con `open_failed`.
+- Al guardar una copia, el documento pasa a ser la copia, y se llama a `follow` con ella.
+- Al volver a abrir un archivo que ya está abierto, la app enseña su pestaña; si ha cambiado, `changed()` pone el aviso.
+- Compara tamaño y fecha, y mira al recibir el aviso del sistema, al volver a la ventana y al guardar. En Flatpak y en
+  carpetas de red puede no llegar el aviso del sistema: entonces sale al volver a la ventana.
+- Un archivo borrado o movido no avisa: al guardar se crea otra vez, sin pisar nada.
+
 ## Iconos
 
 Un icono por concepto. Van dentro de la biblioteca: la app no tiene que instalarlos.
