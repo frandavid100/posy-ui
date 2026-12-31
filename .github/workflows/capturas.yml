@@ -1,0 +1,47 @@
+name: capturas
+on:
+  push:
+    branches: [movido-captura]
+permissions:
+  contents: write
+jobs:
+  capturas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev flatpak jq xvfb xauth imagemagick xdotool openbox
+      - run: flatpak config --user --set languages es
+      - run: .github/gnome.sh instalar
+      - run: cargo build --locked --examples
+      - run: |
+          mkdir -p salida/config/gtk-4.0
+          printf '[Settings]\ngtk-font-name=Adwaita Sans 11\ngtk-decoration-layout=:close\ngtk-cursor-blink=false\n' > salida/config/gtk-4.0/settings.ini
+          one() { # pantalla nombre esquema clic variables...
+            export DISPLAY=:$1; local name=$2 scheme=$3 click=$4; shift 4
+            Xvfb $DISPLAY -screen 0 1900x1340x24 >/dev/null 2>&1 & sleep 1; openbox >/dev/null 2>&1 & sleep 1
+            local file=$PWD/salida/gastos-$name.xlsx; echo uno > $file
+            .github/gnome.sh usar env XDG_CONFIG_HOME=$PWD/salida/config LC_ALL=es_ES.UTF-8 LANGUAGE=es GDK_SCALE=2 ADW_DEBUG_COLOR_SCHEME=$scheme ARCHIVO=$file "$@" target/debug/examples/demo > salida/$name.txt 2>&1 &
+            sleep 9; rm $file; sleep 4
+            if [ $click = 1 ]; then eval $(xdotool getwindowgeometry --shell $(xdotool search --name "de prueba" | tail -1)); for y in 100 115 130; do xdotool mousemove $((X+WIDTH-100)) $((Y+y)) click 1; sleep 0.6; done; sleep 1; fi
+            import -window root salida/$name.png
+          }
+          n=400
+          for s in light dark; do
+            l=prefer-$s; [ $s = light ] && l=default
+            n=$((n+1)); (one $n movido-$s $l 0 AUTOGUARDADO=1 SIN_GUARDAR=1) &
+          done
+          n=$((n+1)); (one $n estrecha default 0 AUTOGUARDADO=1 SIN_GUARDAR=1 ANCHO=360) &
+          sleep 24; rm -rf salida/config; ls salida
+      - run: .github/gnome.sh pruebas > salida/pruebas.txt 2>&1 || true
+      - if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -f salida
+          git commit -qm "Capturas con GNOME 51"
+          git pull -q --rebase && git push -q
