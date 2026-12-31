@@ -1,4 +1,4 @@
-//! Inicio: los documentos por recuperar, los recientes y las plantillas, en una pestaña que aún no se ha tocado.
+//! Inicio: los documentos por recuperar, las plantillas y el historial, en una pestaña que aún no se ha tocado.
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
@@ -40,8 +40,8 @@ pub enum Choice {
     Open(String),
 }
 
-/// Cuántos recientes se ven si no hay nada más, y cuántos si comparten el sitio.
-const RECENT: (usize, usize) = (10, 5);
+/// Cuántos recientes se ven; en el menú de la app hay los mismos.
+const RECENT: usize = 10;
 
 /// El ancho de las miniaturas, el mismo que en Leaf.
 const WIDTH: i32 = 168;
@@ -71,7 +71,7 @@ struct Recent {
 
 struct Group {
     root: gtk::Box,
-    /// Los títulos solo salen si hay más de un grupo.
+    /// Solo sale si también hay historial.
     title: gtk::Label,
     cards: RefCell<Vec<(Card, Preview)>>,
 }
@@ -82,13 +82,13 @@ impl Start {
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-start"]).build();
         let column = || gtk::Box::builder().orientation(gtk::Orientation::Vertical).visible(false).build();
         let title = |name: &str| gtk::Label::builder().label(name).xalign(0.0).css_classes(["heading", "posy-section"]).build();
-        let groups = [text("To Recover"), text("Templates")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
+        let groups = [text("Recoverable"), text("Templates")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["navigation-sidebar", "posy-recent"]).build();
-        list.update_property(&[gtk::accessible::Property::Label(text("Recent"))]);
+        list.update_property(&[gtk::accessible::Property::Label(text("History"))]);
         let recent = Recent { root: column(), list, cards: RefCell::default() };
-        recent.root.append(&title(text("Recent")));
+        recent.root.append(&title(text("History")));
         recent.root.append(&recent.list);
-        for (group, title) in [(&groups[0].root, Some(&groups[0].title)), (&recent.root, None), (&groups[1].root, Some(&groups[1].title))] {
+        for (group, title) in [(&groups[0].root, Some(&groups[0].title)), (&groups[1].root, Some(&groups[1].title)), (&recent.root, None)] {
             if let Some(title) = title {
                 root.append(title);
                 title.set_visible(false);
@@ -146,10 +146,10 @@ impl Start {
         });
         let new = new.collect();
         group.cards.replace(new);
-        self.share();
+        self.name_groups();
     }
 
-    /// Los archivos recientes, del último al primero. `id` es la dirección y `detail`, la carpeta.
+    /// El historial: los archivos recientes, del último al primero. `id` es la dirección y `detail`, la carpeta.
     pub fn set_recent(&self, cards: Vec<Card>) {
         if *self.recent.cards.borrow() == cards {
             return;
@@ -173,22 +173,15 @@ impl Start {
             self.recent.list.append(&row);
         }
         self.recent.cards.replace(cards);
-        self.share();
+        self.name_groups();
     }
 
-    /// Cuántos recientes caben y si hacen falta los títulos, según lo que haya.
-    fn share(&self) {
+    /// Con historial, cada grupo lleva su título; sin él, como en Leaf, no hacen falta.
+    fn name_groups(&self) {
         let recent = !self.recent.cards.borrow().is_empty();
-        let others = self.groups.iter().filter(|g| !g.cards.borrow().is_empty()).count();
         self.recent.root.set_visible(recent);
         for group in &self.groups {
             group.title.set_visible(recent && !group.cards.borrow().is_empty());
-        }
-        let most = if others == 0 { RECENT.0 } else { RECENT.1 };
-        let mut i = 0;
-        while let Some(row) = self.recent.list.row_at_index(i) {
-            row.set_visible((i as usize) < most);
-            i += 1;
         }
     }
 
@@ -304,7 +297,7 @@ pub fn recent(app: &str) -> Vec<Card> {
     let mut items: Vec<_> = gtk::RecentManager::default().items().into_iter().filter(|item| item.has_application(app)).collect();
     items.sort_by_key(|item| std::cmp::Reverse(item.modified().to_unix()));
     let files = items.into_iter().filter(|item| item.exists()).filter_map(|item| Some((item.uri(), gio::File::for_uri(&item.uri()).path()?)));
-    files.take(RECENT.0).map(|(uri, path)| Card { id: uri.into(), name: file_name(&path), detail: folder(&path) }).collect()
+    files.take(RECENT).map(|(uri, path)| Card { id: uri.into(), name: file_name(&path), detail: folder(&path) }).collect()
 }
 
 fn file_name(path: &Path) -> String {

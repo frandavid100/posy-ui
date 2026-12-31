@@ -23,7 +23,7 @@ jobs:
           printf '[Settings]\ngtk-font-name=Adwaita Sans 11\ngtk-decoration-layout=:close\ngtk-cursor-blink=false\n' > salida/config/gtk-4.0/settings.ini
           one() {
             export DISPLAY=:$1; local name=$2 scheme=$3; shift 3
-            Xvfb $DISPLAY -screen 0 1900x1340x24 >/dev/null 2>&1 & sleep 1; openbox >/dev/null 2>&1 & sleep 1
+            Xvfb $DISPLAY -screen 0 1900x2100x24 >/dev/null 2>&1 & sleep 1; openbox >/dev/null 2>&1 & sleep 1
             .github/gnome.sh usar env XDG_CONFIG_HOME=$PWD/salida/config LC_ALL=es_ES.UTF-8 LANGUAGE=es GDK_SCALE=2 ADW_DEBUG_COLOR_SCHEME=$scheme "$@" target/debug/examples/panel > salida/$name.txt 2>&1 &
             sleep 11; import -window root salida/$name.png
           }
@@ -31,7 +31,7 @@ jobs:
           for s in light dark; do
             l=prefer-$s; [ $s = light ] && l=default
             n=$((n+1)); (one $n solo-$s $l VISTA=recientes APP=petal) &
-            n=$((n+1)); (one $n todo-$s $l VISTA=inicio APP=petal ALTO=640) &
+            n=$((n+1)); (one $n todo-$s $l VISTA=inicio APP=petal ALTO=1000) &
           done
           sleep 24; rm -rf salida/config
       - run: bash .github/recientes.sh > salida/flatpak.txt 2>&1 || true

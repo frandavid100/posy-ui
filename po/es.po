@@ -309,11 +309,11 @@ msgstr "Se perderán los cambios que no has guardado. Guarda una copia para cons
 msgid "Discard and Reload"
 msgstr "Descartar y recargar"
 
-msgid "To Recover"
-msgstr "Por recuperar"
+msgid "Recoverable"
+msgstr "Recuperables"
 
-msgid "Recent"
-msgstr "Recientes"
+msgid "History"
+msgstr "Historial"
 
 msgid "Templates"
 msgstr "Plantillas"

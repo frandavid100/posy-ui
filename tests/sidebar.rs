@@ -218,7 +218,7 @@ fn home(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
     }
 }
 
-/// Los recientes: más si están solos, y con títulos solo si hay algo más.
+/// El historial, y los títulos de los demás grupos, que salen con él.
 fn recent(sidebar: &Sidebar, root: &gtk::Widget) {
     let card = |i: usize| Card { id: format!("file:///{i}"), name: format!("a <b> & {i}.xlsx"), detail: Some("Documents".into()) };
     let (choices, run) = log();
@@ -227,22 +227,22 @@ fn recent(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.start.set(start::Kind::Template, vec![]);
     sidebar.set_starting(true);
     settle();
-    assert!(!label(root, "Recent"));
+    assert!(!label(root, "History"));
     sidebar.start.set_recent((0..10).map(card).collect());
     settle();
     let shown = || (0..10).filter(|i| label(root, &card(*i).name)).count();
-    assert!(label(root, "Recent") && !label(root, "Templates"));
+    assert!(label(root, "History") && !label(root, "Templates"));
     assert_eq!(shown(), 10);
     sidebar.start.set(start::Kind::Template, vec![Card { id: "t".into(), name: "Budget".into(), detail: None }]);
     settle();
-    assert!(label(root, "Templates") && !label(root, "To Recover"));
-    assert_eq!(shown(), 5);
+    assert!(label(root, "Templates") && !label(root, "Recoverable"));
+    assert_eq!(shown(), 10);
     find(root, &|w| w.widget_name() == "file:///3").unwrap().activate();
     settle();
     assert_eq!(choices.take(), [Choice::Open("file:///3".into())]);
     sidebar.start.set_recent(vec![]);
     settle();
-    assert!(!label(root, "Recent") && !label(root, "Templates") && label(root, "Budget"), "como antes de haber recientes");
+    assert!(!label(root, "History") && !label(root, "Templates") && label(root, "Budget"), "como antes de haber recientes");
     sidebar.start.set(start::Kind::Template, vec![]);
     sidebar.set_starting(false);
     settle();
@@ -268,7 +268,7 @@ fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
     settle();
     shown([true, false, true, false]);
     sidebar.outline.select(Some("chart"));
-    let list: gtk::ListBox = find(root, &|w| w.is::<gtk::ListBox>()).and_downcast().unwrap();
+    let list: gtk::ListBox = find(root, &|w| w.is_mapped() && w.is::<gtk::ListBox>()).and_downcast().unwrap();
     let row = list.selected_row().unwrap();
     assert_eq!(row.index(), 1);
     row.emit_activate();
