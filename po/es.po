@@ -320,3 +320,9 @@ msgstr "Plantillas"
 
 msgid "Home Folder"
 msgstr "Carpeta personal"
+
+msgid "Your changes are not being saved: {e}"
+msgstr "Tus cambios no se están guardando: {e}"
+
+msgid "The file is no longer in its folder."
+msgstr "El archivo ya no está en su carpeta."

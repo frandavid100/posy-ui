@@ -12,7 +12,7 @@ use gtk::{gio, glib};
 
 use crate::{
     dialogs::{self, Losses},
-    i18n::text,
+    i18n::{fill, text},
 };
 
 /// Otro programa puede escribir en varios golpes: se espera a que pare.
@@ -30,9 +30,26 @@ impl Stamp {
 
     /// ¿Hay ahora otro contenido? Si el archivo ya no está, no hay nada que pisar.
     pub fn changed(self, path: &Path) -> bool {
-        let now = Self::of(path);
-        now.0.is_some() && now != self
+        self.now(path) == Now::Changed
     }
+
+    fn now(self, path: &Path) -> Now {
+        match Self::of(path) {
+            Self(None) => Now::Gone,
+            now if now == self => Now::Same,
+            _ => Now::Changed,
+        }
+    }
+}
+
+/// Qué ha pasado con el archivo desde que se leyó o se guardó.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Now {
+    #[default]
+    Same,
+    Changed,
+    /// Movido o borrado, o su disco no está.
+    Gone,
 }
 
 struct File {
@@ -43,6 +60,9 @@ struct File {
 
 struct Inner {
     banner: adw::Banner,
+    dirty: Box<dyn Fn() -> bool>,
+    /// Lo que dice el aviso.
+    told: Cell<Now>,
     file: RefCell<Option<File>>,
     /// Cuántas veces está guardando la app: lo que cambie entonces es suyo.
     saving: Cell<u32>,
@@ -77,22 +97,30 @@ impl FileWatch {
         let banner = adw::Banner::builder().button_label(text("Reload")).use_markup(false).build();
         let inner = Rc::new(Inner {
             banner: banner.clone(),
+            dirty: Box::new(dirty),
+            told: Cell::default(),
             file: RefCell::default(),
             saving: Cell::new(0),
             autosave: Cell::new(false),
             wait: RefCell::default(),
             window: RefCell::default(),
         });
-        let actions = Rc::new((dirty, reload, save_copy));
+        let actions = Rc::new((reload, save_copy));
         let asking = Rc::new(Cell::new(false));
         let weak = Rc::downgrade(&inner);
         banner.connect_button_clicked(move |banner| {
-            let (Some(inner), false) = (weak.upgrade(), asking.replace(true)) else { return };
+            let Some(inner) = weak.upgrade() else { return };
+            if inner.told.get() == Now::Gone {
+                return actions.1();
+            }
+            if asking.replace(true) {
+                return;
+            }
             let (banner, actions, asking) = (banner.clone(), actions.clone(), asking.clone());
             glib::spawn_future_local(async move {
-                let (dirty, reload, save_copy) = &*actions;
+                let (reload, save_copy) = &*actions;
                 let file = inner.path();
-                let answer = if dirty() { dialogs::ask_reload(&banner, &inner.name()).await } else { Losses::Overwrite };
+                let answer = if (inner.dirty)() { dialogs::ask_reload(&banner, &inner.name()).await } else { Losses::Overwrite };
                 asking.set(false);
                 // Mientras preguntaba se ha podido abrir o guardar otra cosa.
                 if file.is_none() || file != inner.path() {
@@ -120,16 +148,20 @@ impl FileWatch {
         self.inner.follow(file);
     }
 
-    /// ¿Lo ha cambiado otro programa? Mira el disco ahora. Con `true`, el guardado automático no debe
-    /// escribir; el aviso sale solo.
+    /// ¿Lo ha cambiado otro programa? Mira el disco ahora. Con [`Self::set_autosave`], también si lo ha
+    /// movido o borrado. Con `true`, el guardado automático no debe escribir; el aviso sale solo.
     pub fn changed(&self) -> bool {
-        self.inner.check()
+        match self.inner.check() {
+            Now::Same => false,
+            Now::Changed => true,
+            Now::Gone => self.inner.autosave.get(),
+        }
     }
 
     /// Antes de guardar en `path`: si es el archivo abierto y otro programa lo ha cambiado, pregunta.
-    /// `Overwrite`: se puede guardar.
+    /// `Overwrite`: se puede guardar. Si ya no está, se crea otra vez.
     pub async fn before_saving(&self, parent: &impl IsA<gtk::Widget>, path: &Path) -> Losses {
-        if self.inner.path().as_deref() != Some(path) || !self.changed() {
+        if self.inner.path().as_deref() != Some(path) || self.inner.check() != Now::Changed {
             return Losses::Overwrite;
         }
         dialogs::ask_changed(parent, &self.inner.name()).await
@@ -145,7 +177,7 @@ impl FileWatch {
     /// Si la app guarda sola, el aviso dice que eso se ha parado.
     pub fn set_autosave(&self, on: bool) {
         self.inner.autosave.set(on);
-        self.inner.name_it();
+        self.inner.check();
     }
 }
 
@@ -163,14 +195,6 @@ impl Inner {
 
     fn name(&self) -> String {
         self.path().as_deref().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
-    }
-
-    fn name_it(&self) {
-        self.banner.set_title(if self.autosave.get() {
-            text("Another program has changed this file. Automatic saving is paused.")
-        } else {
-            text("Another program has changed this file")
-        });
     }
 
     fn follow(self: &Rc<Self>, file: Option<(&Path, Stamp)>) {
@@ -218,19 +242,34 @@ impl Inner {
     }
 
     /// Mira el disco y pone o quita el aviso.
-    fn check(&self) -> bool {
+    fn check(&self) -> Now {
         if self.saving.get() > 0 {
-            return self.banner.is_revealed();
+            return self.told.get();
         }
-        let changed = self.file.borrow().as_ref().is_some_and(|f| f.stamp.changed(&f.path));
-        if changed != self.banner.is_revealed() {
-            self.name_it();
-            self.banner.set_revealed(changed);
-            if changed && self.banner.is_mapped() {
-                self.banner.announce(&self.banner.title(), gtk::AccessibleAnnouncementPriority::Medium);
+        let now = self.file.borrow().as_ref().map_or(Now::Same, |f| f.stamp.now(&f.path));
+        let autosave = self.autosave.get();
+        let (title, button) = match now {
+            Now::Changed if autosave => (text("Another program has changed this file. Automatic saving is paused.").into(), text("Reload")),
+            Now::Changed => (text("Another program has changed this file").into(), text("Reload")),
+            // Solo importa a quien cuenta con que se guarda solo: al guardar a mano se crea otra vez.
+            Now::Gone if autosave && (self.dirty)() => {
+                (fill(text("Your changes are not being saved: {e}"), &[("e", text("The file is no longer in its folder."))]), text("Save a Copy…"))
             }
+            _ => {
+                self.told.set(Now::Same);
+                self.banner.set_revealed(false);
+                return now;
+            }
+        };
+        let new = !self.banner.is_revealed() || self.banner.title() != title;
+        self.told.set(now);
+        self.banner.set_title(&title);
+        self.banner.set_button_label(Some(button));
+        self.banner.set_revealed(true);
+        if new && self.banner.is_mapped() {
+            self.banner.announce(&title, gtk::AccessibleAnnouncementPriority::Medium);
         }
-        changed
+        now
     }
 
     fn enter(self: &Rc<Self>, window: Option<gtk::Window>) {
