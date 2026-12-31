@@ -11,11 +11,11 @@ if [ "${1:-}" = "" ]; then
   for f in elegido desde-archivos fijado; do echo "contenido de $f" > "$files/$f.txt"; done
   mkdir -p ~/.config/xdg-desktop-portal; printf '[preferred]\ndefault=gtk\n' > ~/.config/xdg-desktop-portal/portals.conf
   flatpak --version; dpkg -s xdg-desktop-portal | grep Version
-  export XDG_RUNTIME_DIR=/tmp/run-sesion; mkdir -p -m 700 $XDG_RUNTIME_DIR
+  export XDG_RUNTIME_DIR=/run/user/$(id -u); sudo mkdir -p $XDG_RUNTIME_DIR; sudo chown $(id -u) $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
   for session in uno dos; do
     echo "=== sesión $session"
     timeout 90 xvfb-run -a -s '-screen 0 1200x900x24' dbus-run-session -- bash "$0" $session
-    pkill -x xdg-document-po; pkill -f xdg-desktop-portal; sleep 2; fusermount3 -uz $XDG_RUNTIME_DIR/doc 2>/dev/null; sleep 1
+    sleep 3; pgrep -a xdg-; fusermount3 -uz $XDG_RUNTIME_DIR/doc 2>/dev/null; sleep 1
   done
   exit
 fi
