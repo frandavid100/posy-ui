@@ -130,7 +130,15 @@ impl Start {
                 .build();
             let size = if width == WIDTH { 32 } else { 16 };
             let icon = gtk::Image::builder().pixel_size(size).css_classes(["posy-lock"]).can_target(false).visible(false).build();
-            let root = gtk::Overlay::builder().child(&picture).halign(gtk::Align::Center).valign(gtk::Align::Center).build();
+            let root = gtk::Overlay::builder().halign(gtk::Align::Center).valign(gtk::Align::Center).build();
+            if width == WIDTH {
+                root.set_child(Some(&picture));
+            } else {
+                // Encima y no dentro, para que la imagen no pida su tamaño.
+                picture.set_halign(gtk::Align::Fill);
+                picture.set_valign(gtk::Align::Fill);
+                root.add_overlay(&picture);
+            }
             root.add_overlay(&icon);
             let preview = Preview { root, picture, icon, width };
             let before = old.iter().find(|(o, _)| o.id == card.id && o.detail == card.detail).map(|(_, p)| p);
@@ -272,7 +280,11 @@ impl Start {
             name = format!("{name}, {detail}");
         }
         let content = gtk::Box::builder().spacing(10).build();
-        content.append(&preview.root);
+        let place = gtk::Box::builder().width_request(SMALL).build();
+        preview.root.set_hexpand(true);
+        place.set_hexpand(false);
+        place.append(&preview.root);
+        content.append(&place);
         content.append(&texts);
         let button = gtk::Button::builder().child(&content).tooltip_text(&name).css_classes(["flat", "posy-row"]).build();
         button.update_property(&[gtk::accessible::Property::Label(&name)]);
@@ -316,13 +328,13 @@ impl Preview {
         let ratio = image.map(|i| i.intrinsic_aspect_ratio()).filter(|r| *r > 0.0).unwrap_or(1.6);
         // Una página vertical, como en Leaf, no pasa de vez y media su ancho.
         if self.width == SMALL {
-            // Cabe en un cuadrado, y los nombres quedan en línea.
+            // Cabe en un cuadrado, para que los nombres queden en línea.
             let (width, height) = if ratio > 1.0 { (SMALL, (SMALL as f64 / ratio) as i32) } else { ((SMALL as f64 * ratio) as i32, SMALL) };
-            self.picture.set_size_request(width, height);
-            self.root.set_size_request(SMALL, -1);
-        } else {
-            self.picture.set_size_request(self.width, ((self.width as f64 / ratio) as i32).min(self.width * 3 / 2));
+            self.root.set_size_request(width, height);
+            self.picture.set_paintable(image);
+            return;
         }
+        self.picture.set_size_request(self.width, ((self.width as f64 / ratio) as i32).min(self.width * 3 / 2));
         self.picture.set_paintable(image);
     }
 }
