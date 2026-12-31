@@ -1,0 +1,5 @@
+Fontconfig error: Cannot load config file "/run/host/font-dirs.xml": File not found: /run/host/font-dirs.xml
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(demo:2): Gtk-WARNING **: 06:39:46.339: Unable to acquire session bus: Error al lanzar («spawn») el comando «dbus-launch --autolaunch=be9edcddf9c84e0ab10a0a8cdad2edf7 --binary-syntax --close-stderr»: El proceso hijo terminó con el código 1
