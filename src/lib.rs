@@ -19,6 +19,7 @@ pub mod sidebar;
 pub mod start;
 mod style;
 pub mod updates;
+pub mod watch;
 pub mod zoom;
 
 pub use about::About;
@@ -30,4 +31,5 @@ pub use menu::{ElementMenu, Page};
 pub use palette::{Color, Palette};
 pub use search::Search;
 pub use sidebar::{Sidebar, View};
+pub use watch::{FileWatch, Stamp};
 pub use zoom::Zoom;
