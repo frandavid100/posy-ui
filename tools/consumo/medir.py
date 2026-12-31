@@ -7,7 +7,8 @@ Las versiones que se comparan se miden en la misma ejecución y por turnos, para
 sistema de prueba no se confunda con un cambio de la app. Salida: 0 bien, 3 alguna sube más del tope, 1 error."""
 import argparse, datetime, glob, hashlib, json, os, re, shutil, statistics as S, subprocess, sys, time
 AQUI=os.path.dirname(os.path.abspath(__file__)); TOPE=5; GH="https://github.com/frandavid100/"
-PAQUETE=("posy-ui","documentos-consumo-1","documentos-consumo-1.zip","4a5f18a472f9396f7c8fedef52dc43b9843afd24bfca5bbea6940f107daf9aa6")     # documentos de prueba
+# Los documentos de prueba (26 MB) no están en main: se bajan de un commit de la PR 3.
+PAQUETE=("documentos-consumo-1","https://raw.githubusercontent.com/frandavid100/posy-ui/7dccfd36684c468d9ea780e65fb5f2be8c6b8fe2/tools/consumo/documentos-consumo-1.zip","4a5f18a472f9396f7c8fedef52dc43b9843afd24bfca5bbea6940f107daf9aa6")
 APPS=("leaf","stem","petal")
 IMG="posy-vigilar"
 DOCKER='''FROM ubuntu:26.10
@@ -19,9 +20,9 @@ def bajar(url,a):
     subprocess.run(["curl","-sSfL","--retry","3","-o",a+".parte",url],check=True); os.replace(a+".parte",a); return a
 def suma(a): return hashlib.sha256(open(a,"rb").read()).hexdigest()
 def documentos(T):
-    repo,tag,z,sha=PAQUETE; d=f"{T}/{tag}"
+    n,url,sha=PAQUETE; d=f"{T}/{n}"
     if not os.path.isdir(d):
-        a=bajar(f"{GH}{repo}/releases/download/{tag}/{z}",f"{T}/{z}")
+        a=bajar(url,f"{T}/{n}.zip")
         if suma(a)!=sha: sys.exit(f"{a}: no coincide la suma")
         shutil.unpack_archive(a,d+".parte"); os.rename(d+".parte",d)
     return d
