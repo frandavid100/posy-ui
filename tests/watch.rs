@@ -142,6 +142,30 @@ fn watch() {
     fs::write(&other, "copia cambiada").unwrap();
     wait();
     assert!(shown() && watch.root.title().contains("paused"));
+
+    // Movido con el guardado automático: no se crea otra vez solo, y lo dice si hay algo que guardar.
+    follow(&other);
+    dirty.set(false);
+    let away = folder.join("movido.xlsx");
+    fs::rename(&other, &away).unwrap();
+    wait();
+    assert!(!shown() && watch.changed(), "sin cambios no hay nada que decir");
+    dirty.set(true);
+    assert!(watch.changed() && shown() && watch.root.title().contains("no longer in its folder"));
+    button(&watch.root, "Save a Copy…").unwrap().emit_clicked();
+    settle();
+    assert_eq!(did.take(), ["copia"]);
+    assert_eq!(before_saving(&watch, &window, &other).get(), Some(Losses::Overwrite), "a mano se crea otra vez");
+    // Vuelve igual: se sigue como si nada. Vuelve distinto: es de otro.
+    fs::rename(&away, &other).unwrap();
+    wait();
+    assert!(!shown() && !watch.changed());
+    fs::remove_file(&other).unwrap();
+    wait();
+    assert!(shown());
+    fs::write(&other, "distinto").unwrap();
+    wait();
+    assert!(shown() && watch.root.title().contains("paused"));
     watch.follow(None);
     assert!(!shown());
 

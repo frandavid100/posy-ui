@@ -228,7 +228,9 @@ drop(saving);
 - Al volver a abrir un archivo que ya está abierto, la app enseña su pestaña; si ha cambiado, `changed()` pone el aviso.
 - Compara tamaño y fecha, y mira al recibir el aviso del sistema, al volver a la ventana y al guardar. En Flatpak y en
   carpetas de red puede no llegar el aviso del sistema: entonces sale al volver a la ventana.
-- Un archivo borrado o movido no avisa: al guardar se crea otra vez, sin pisar nada.
+- Si el archivo se ha movido o borrado, al guardar a mano se crea otra vez. El guardado automático no lo crea: con
+  `set_autosave(true)`, `changed()` devuelve `true` y, si hay cambios sin guardar, el aviso lo dice y ofrece guardar una
+  copia. La app guarda mientras tanto la copia de recuperación.
 
 ## Iconos
 
