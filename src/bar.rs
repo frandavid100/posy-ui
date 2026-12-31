@@ -30,6 +30,7 @@ pub struct Tool {
     pub(crate) placement: Cell<Placement>,
     subject: Option<&'static str>,
     pub(crate) only: bool,
+    first_out: bool,
 }
 
 impl Tool {
@@ -41,7 +42,7 @@ impl Tool {
             widget.set_tooltip_text(Some(label));
         }
         widget.update_property(&[gtk::accessible::Property::Label(label)]);
-        Self { id, icon, label: label.into(), widget, placement: Cell::new(Placement::IfRoom), subject: None, only: false }
+        Self { id, icon, label: label.into(), widget, placement: Cell::new(Placement::IfRoom), subject: None, only: false, first_out: false }
     }
 
     /// Un botón que ejecuta una acción.
@@ -65,6 +66,13 @@ impl Tool {
 
     pub fn placed(self, placement: Placement) -> Self {
         self.placement.set(placement);
+        self
+    }
+
+    /// La primera que pasa a «Más opciones» cuando falta sitio, vaya donde vaya en la barra. No cambia
+    /// el orden, ni nada si quien usa la app la ha puesto siempre en la barra.
+    pub fn hidden_first(mut self) -> Self {
+        self.first_out = true;
         self
     }
 
@@ -372,7 +380,7 @@ impl Toolbar {
             available -= if room { width } else { 0 };
             end.widget.set_visible(room && self.end_wanted.get());
         }
-        turns.sort_by_key(|(tool, _)| !self.own(tool));
+        turns.sort_by_key(|(tool, _)| (!self.own(tool), tool.first_out));
         let mut shown = Vec::new();
         for (tool, width) in turns {
             // La primera que no cabe hace esperar a las siguientes: la barra se llena siempre en orden.
