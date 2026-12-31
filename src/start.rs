@@ -12,6 +12,7 @@ use gtk::{gdk, gio, glib};
 use crate::{
     i18n::{fill, text},
     style,
+    thumbnails::{self, Thumbnail},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +28,8 @@ pub struct Card {
 pub enum Kind {
     Recovery,
     Template,
+    /// El historial. Lo llena [`Start::show_recent`].
+    Recent,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,28 +48,26 @@ const RECENT: usize = 10;
 
 /// El ancho de las miniaturas, el mismo que en Leaf.
 const WIDTH: i32 = 168;
+const SMALL: i32 = 56;
+
+const LOCK: &str = "system-lock-screen-symbolic";
 
 pub struct Start {
     pub root: gtk::Box,
     pub(crate) footer: gtk::Box,
-    groups: [Group; 2],
-    recent: Recent,
+    groups: [Group; 3],
     run: Rc<Run>,
 }
 
 type Run = RefCell<Option<Rc<dyn Fn(Choice)>>>;
 
-/// La miniatura, y un candado para cuando no se puede enseñar.
+/// La miniatura, y un icono para cuando no hay: un candado o el tipo de archivo.
+#[derive(Clone)]
 struct Preview {
     root: gtk::Overlay,
     picture: gtk::Picture,
-    lock: gtk::Image,
-}
-
-struct Recent {
-    title: gtk::Label,
-    list: gtk::ListBox,
-    cards: RefCell<Vec<Card>>,
+    icon: gtk::Image,
+    width: i32,
 }
 
 struct Group {
@@ -82,22 +83,12 @@ impl Start {
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-start"]).build();
         let column = || gtk::Box::builder().orientation(gtk::Orientation::Vertical).visible(false).build();
         let title = |name: &str| gtk::Label::builder().label(name).xalign(0.0).css_classes(["heading", "posy-section"]).build();
-        let groups = [text("Recoverable"), text("Templates")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
-        let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["navigation-sidebar", "posy-recent"]).build();
-        list.update_property(&[gtk::accessible::Property::Label(text("History"))]);
-        let recent = Recent { title: title(text("History")), list, cards: RefCell::default() };
+        let groups = [text("Recoverable"), text("Templates"), text("History")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
         for group in &groups {
             root.append(&group.title);
             root.append(&group.root);
         }
-        root.append(&recent.title);
-        root.append(&recent.list);
         let run: Rc<Run> = Rc::default();
-        recent.list.connect_row_activated(glib::clone!(
-            #[weak]
-            run,
-            move |_, row| choose(&run, Choice::Open(row.widget_name().into()))
-        ));
         let label = gtk::Label::builder().label(text("Open Templates Folder")).ellipsize(gtk::pango::EllipsizeMode::End).build();
         let folder = gtk::Button::builder().child(&label).hexpand(true).tooltip_text(text("Open Templates Folder")).build();
         folder.connect_clicked(glib::clone!(
@@ -107,7 +98,7 @@ impl Start {
         ));
         let footer = gtk::Box::builder().css_classes(["posy-add"]).valign(gtk::Align::End).build();
         footer.append(&folder);
-        let start = Self { root, footer, groups, recent, run };
+        let start = Self { root, footer, groups, run };
         start.name_groups();
         start
     }
@@ -129,17 +120,29 @@ impl Start {
         }
         group.root.set_visible(!cards.is_empty());
         let new = cards.into_iter().map(|card| {
-            let picture = gtk::Picture::builder().can_shrink(true).halign(gtk::Align::Center).overflow(gtk::Overflow::Hidden).css_classes(["posy-thumbnail"]).build();
-            let lock = gtk::Image::builder().icon_name("system-lock-screen-symbolic").pixel_size(32).css_classes(["posy-lock"]).can_target(false).visible(false).build();
-            let root = gtk::Overlay::builder().child(&picture).halign(gtk::Align::Center).build();
-            root.add_overlay(&lock);
-            let preview = Preview { root, picture, lock };
+            let width = if kind == Kind::Recent && small() { SMALL } else { WIDTH };
+            let picture = gtk::Picture::builder()
+                .can_shrink(true)
+                .halign(gtk::Align::Center)
+                .valign(gtk::Align::Center)
+                .overflow(gtk::Overflow::Hidden)
+                .css_classes(["posy-thumbnail"])
+                .build();
+            let size = if width == WIDTH { 32 } else { 16 };
+            let icon = gtk::Image::builder().pixel_size(size).css_classes(["posy-lock"]).can_target(false).visible(false).build();
+            let root = gtk::Overlay::builder().child(&picture).halign(gtk::Align::Center).valign(gtk::Align::Center).build();
+            root.add_overlay(&icon);
+            let preview = Preview { root, picture, icon, width };
             let before = old.iter().find(|(o, _)| o.id == card.id && o.detail == card.detail).map(|(_, p)| p);
-            paint(&preview.picture, before.and_then(|p| p.picture.paintable()).as_ref());
+            preview.paint(before.and_then(|p| p.picture.paintable()).as_ref());
             let button = self.card(kind, &card, &preview);
             group.root.append(&button);
-            if before.is_some_and(|p| p.lock.get_visible()) {
-                preview.set_locked(true);
+            if before.is_some_and(Preview::is_locked) {
+                preview.lock();
+            } else if kind == Kind::Recent && preview.picture.paintable().is_none() {
+                let (kind, _) = gio::content_type_guess(Some(&card.name), None::<&[u8]>);
+                preview.icon.set_from_gicon(&gio::content_type_get_symbolic_icon(&kind));
+                preview.icon.set_visible(true);
             }
             (card, preview)
         });
@@ -148,60 +151,54 @@ impl Start {
         self.name_groups();
     }
 
-    /// El historial: los archivos recientes, del último al primero. `id` es la dirección y `detail`, la carpeta.
-    pub fn set_recent(&self, cards: Vec<Card>) {
-        if *self.recent.cards.borrow() == cards {
-            return;
-        }
-        self.recent.list.remove_all();
-        for card in &cards {
-            let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).build();
-            // Por el medio, para que se vean el principio y la extensión.
-            let label = |text: &str| gtk::Label::builder().label(text).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::Middle).build();
-            content.append(&label(&card.name));
-            let mut name = card.name.clone();
-            if let Some(detail) = &card.detail {
-                let detail_label = label(detail);
-                detail_label.add_css_class("dim-label");
-                detail_label.add_css_class("posy-detail");
-                content.append(&detail_label);
-                name = format!("{name}, {detail}");
+    /// Llena el historial con lo que la app ha apuntado con su nombre en `gtk::RecentManager`, y con las
+    /// miniaturas de [`thumbnails::keep`]. No abre ningún archivo. Hay que llamarla al enseñar el panel y
+    /// cuando avise `gtk::RecentManager`.
+    pub fn show_recent(&self, app: &str) {
+        let cards = recent(app);
+        let ids: Vec<_> = cards.iter().map(|card| card.id.clone()).collect();
+        self.set(Kind::Recent, cards);
+        let group = &self.groups[Kind::Recent as usize];
+        let previews: Vec<_> = group.cards.borrow().iter().map(|(_, preview)| preview.clone()).collect();
+        let app = app.to_owned();
+        glib::spawn_future_local(async move {
+            let Ok(found) = gio::spawn_blocking(move || thumbnails::load(&app, &ids)).await else { return };
+            for (preview, found) in previews.iter().zip(found) {
+                match found {
+                    Some(Thumbnail::Image(image)) => preview.show(image.upcast_ref()),
+                    Some(Thumbnail::Locked) => preview.lock(),
+                    None => {}
+                }
             }
-            let row = gtk::ListBoxRow::builder().child(&content).tooltip_text(&name).name(&card.id).build();
-            row.update_property(&[gtk::accessible::Property::Label(&name)]);
-            self.recent.list.append(&row);
-        }
-        self.recent.cards.replace(cards);
-        self.name_groups();
+        });
     }
 
     /// Con historial, cada grupo lleva su título; sin él, como en Leaf, no hacen falta.
     fn name_groups(&self) {
-        let recent = !self.recent.cards.borrow().is_empty();
-        self.recent.title.set_visible(recent);
-        self.recent.list.set_visible(recent);
-        for group in &self.groups {
-            group.title.set_visible(recent && !group.cards.borrow().is_empty());
+        let any = |kind: Kind| !self.groups[kind as usize].cards.borrow().is_empty();
+        for kind in [Kind::Recovery, Kind::Template, Kind::Recent] {
+            self.groups[kind as usize].title.set_visible(any(Kind::Recent) && any(kind));
         }
     }
 
     /// Pone la miniatura cuando la app la tiene dibujada; se ajusta al ancho del panel.
     pub fn set_preview(&self, kind: Kind, id: &str, image: &impl IsA<gdk::Paintable>) {
         if let Some((_, preview)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
-            preview.set_locked(false);
-            paint(&preview.picture, Some(image.upcast_ref()));
+            preview.show(image.upcast_ref());
         }
     }
 
     /// Pone un candado en vez de la miniatura, en un documento con contraseña. `set_preview` lo quita.
     pub fn set_locked(&self, kind: Kind, id: &str) {
         if let Some((_, preview)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
-            paint(&preview.picture, None);
-            preview.set_locked(true);
+            preview.lock();
         }
     }
 
     fn card(&self, kind: Kind, card: &Card, preview: &Preview) -> gtk::Overlay {
+        if preview.width == SMALL {
+            return self.row(card, preview);
+        }
         let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(5).build();
         content.append(&preview.root);
         let label = |text: &str, lines: i32| {
@@ -213,6 +210,7 @@ impl Start {
                 .lines(lines)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .max_width_chars(1)
+                .justify(gtk::Justification::Center)
                 .build()
         };
         content.append(&label(&card.name, 2));
@@ -230,7 +228,11 @@ impl Start {
         button.update_property(&[gtk::accessible::Property::Label(&name)]);
         let (run, id) = (Rc::downgrade(&self.run), card.id.clone());
         button.connect_clicked(move |_| {
-            let choice = if kind == Kind::Recovery { Choice::Recover(id.clone()) } else { Choice::Template(id.clone()) };
+            let choice = match kind {
+                Kind::Recovery => Choice::Recover,
+                Kind::Template => Choice::Template,
+                Kind::Recent => Choice::Open,
+            }(id.clone());
             run.upgrade().iter().for_each(|run| choose(run, choice.clone()));
         });
         let overlay = gtk::Overlay::builder().child(&button).halign(gtk::Align::Center).build();
@@ -254,15 +256,74 @@ impl Start {
         }
         overlay
     }
+
+    fn row(&self, card: &Card, preview: &Preview) -> gtk::Overlay {
+        let texts = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).hexpand(true).build();
+        let label = |text: &str, lines: i32| {
+            gtk::Label::builder().label(text).xalign(0.0).wrap(lines > 1).wrap_mode(gtk::pango::WrapMode::WordChar).lines(lines).ellipsize(gtk::pango::EllipsizeMode::End).build()
+        };
+        texts.append(&label(&card.name, 2));
+        let mut name = card.name.clone();
+        if let Some(detail) = &card.detail {
+            let detail_label = label(detail, 1);
+            detail_label.add_css_class("dim-label");
+            detail_label.add_css_class("posy-detail");
+            texts.append(&detail_label);
+            name = format!("{name}, {detail}");
+        }
+        let content = gtk::Box::builder().spacing(10).build();
+        content.append(&preview.root);
+        content.append(&texts);
+        let button = gtk::Button::builder().child(&content).tooltip_text(&name).css_classes(["flat", "posy-row"]).build();
+        button.update_property(&[gtk::accessible::Property::Label(&name)]);
+        let (run, id) = (Rc::downgrade(&self.run), card.id.clone());
+        button.connect_clicked(move |_| run.upgrade().iter().for_each(|run| choose(run, Choice::Open(id.clone()))));
+        gtk::Overlay::builder().child(&button).build()
+    }
+}
+
+/// PROVISIONAL: para comparar los dos tamaños.
+fn small() -> bool {
+    std::env::var_os("FILAS").is_some()
 }
 
 impl Preview {
-    fn set_locked(&self, locked: bool) {
-        self.lock.set_visible(locked);
+    fn is_locked(&self) -> bool {
+        self.icon.get_visible() && self.icon.icon_name().as_deref() == Some(LOCK)
+    }
+
+    fn lock(&self) {
+        self.paint(None);
+        self.icon.set_icon_name(Some(LOCK));
+        self.icon.set_visible(true);
+        self.describe(text("Password Protected"));
+    }
+
+    fn show(&self, image: &gdk::Paintable) {
+        self.icon.set_visible(false);
+        self.paint(Some(image));
+        self.describe("");
+    }
+
+    fn describe(&self, state: &str) {
         // El botón ya tiene su nombre; esto se lee después.
         if let Some(button) = self.root.ancestor(gtk::Button::static_type()) {
-            button.update_property(&[gtk::accessible::Property::Description(if locked { text("Password Protected") } else { "" })]);
+            button.update_property(&[gtk::accessible::Property::Description(state)]);
         }
+    }
+
+    fn paint(&self, image: Option<&gdk::Paintable>) {
+        let ratio = image.map(|i| i.intrinsic_aspect_ratio()).filter(|r| *r > 0.0).unwrap_or(1.6);
+        // Una página vertical, como en Leaf, no pasa de vez y media su ancho.
+        if self.width == SMALL {
+            // Cabe en un cuadrado, y los nombres quedan en línea.
+            let (width, height) = if ratio > 1.0 { (SMALL, (SMALL as f64 / ratio) as i32) } else { ((SMALL as f64 * ratio) as i32, SMALL) };
+            self.picture.set_size_request(width, height);
+            self.root.set_size_request(SMALL, -1);
+        } else {
+            self.picture.set_size_request(self.width, ((self.width as f64 / ratio) as i32).min(self.width * 3 / 2));
+        }
+        self.picture.set_paintable(image);
     }
 }
 
@@ -272,13 +333,6 @@ fn choose(run: &Run, choice: Choice) {
     if let Some(run) = run {
         run(choice);
     }
-}
-
-fn paint(picture: &gtk::Picture, image: Option<&gdk::Paintable>) {
-    let ratio = image.map(|i| i.intrinsic_aspect_ratio()).filter(|r| *r > 0.0).unwrap_or(1.6);
-    // Una página vertical, como en Leaf, no pasa de vez y media su ancho.
-    picture.set_size_request(WIDTH, ((WIDTH as f64 / ratio) as i32).min(WIDTH * 3 / 2));
-    picture.set_paintable(image);
 }
 
 async fn confirm(parent: &impl IsA<gtk::Widget>, name: &str) -> bool {
@@ -292,7 +346,7 @@ async fn confirm(parent: &impl IsA<gtk::Widget>, name: &str) -> bool {
 }
 
 /// Los archivos que la app ha apuntado con su nombre en la lista de GTK y siguen en su sitio, del
-/// último al primero. Hay que volver a pedirlos cuando avise `gtk::RecentManager`.
+/// último al primero.
 pub fn recent(app: &str) -> Vec<Card> {
     let mut items: Vec<_> = gtk::RecentManager::default().items().into_iter().filter(|item| item.has_application(app)).collect();
     items.sort_by_key(|item| std::cmp::Reverse(item.modified().to_unix()));

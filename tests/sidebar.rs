@@ -3,12 +3,13 @@ mod common;
 use std::{cell::RefCell, rc::Rc};
 
 use common::{button, find, settle};
-use gtk::prelude::*;
+use gtk::{gdk, glib, prelude::*};
 use posy_ui::{
     Sidebar, View,
     outline::Item,
     review::{Act, Finding, Kind},
     start::{self, Card, Choice},
+    thumbnails,
 };
 
 fn label(root: &gtk::Widget, text: &str) -> bool {
@@ -218,34 +219,74 @@ fn home(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
     }
 }
 
-/// El historial, y los títulos de los demás grupos, que salen con él.
+/// El historial con sus miniaturas, y los títulos de los demás grupos, que salen con él.
 fn recent(sidebar: &Sidebar, root: &gtk::Widget) {
-    let card = |i: usize| Card { id: format!("file:///{i}"), name: format!("a <b> & {i}.xlsx"), detail: Some("Documents".into()) };
+    const APP: &str = "Posy-prueba";
+    let folder = std::env::temp_dir().join(format!("posy-recent-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
     let (choices, run) = log();
     sidebar.start.connect_choice(run);
     sidebar.start.set(start::Kind::Recovery, vec![]);
     sidebar.start.set(start::Kind::Template, vec![]);
     sidebar.set_starting(true);
-    settle();
+    let wait = || (0..3).for_each(|_| settle());
+    sidebar.start.show_recent(APP);
+    wait();
     assert!(!label(root, "History"));
-    sidebar.start.set_recent((0..10).map(card).collect());
-    settle();
-    let shown = || (0..10).filter(|i| label(root, &card(*i).name)).count();
+
+    let image = gdk::MemoryTexture::new(20, 10, gdk::MemoryFormat::R8g8b8, &glib::Bytes::from_owned(vec![200; 600]), 60);
+    let manager = gtk::RecentManager::default();
+    let uris = ["imagen <b> & {a}.xlsx", "contraseña.xlsx", "nada.xlsx"].map(|name| {
+        let path = folder.join(name);
+        std::fs::write(&path, "x").unwrap();
+        let uri = gtk::gio::File::for_path(&path).uri();
+        assert!(manager.add_full(&uri, &gtk::RecentData::new(None, None, "text/plain", APP, "prueba %u", &[], false)));
+        uri
+    });
+    thumbnails::keep(APP, &uris[0], Some(image.upcast_ref()));
+    thumbnails::keep(APP, &uris[1], Some(image.upcast_ref()));
+    wait();
+    thumbnails::keep(APP, &uris[1], None);
+    wait();
+    sidebar.start.show_recent(APP);
+    wait();
     assert!(label(root, "History") && !label(root, "Templates"));
-    assert_eq!(shown(), 10);
+    assert!(label(root, "imagen <b> & {a}.xlsx") && label(root, &folder.file_name().unwrap().to_string_lossy()));
+    let picture = |uri: &str| {
+        let name = gtk::gio::File::for_uri(uri).basename().unwrap().to_string_lossy().into_owned();
+        let button = find(root, &|w| w.is::<gtk::Button>() && w.is_mapped() && w.tooltip_text().is_some_and(|t| t.starts_with(&name))).unwrap();
+        let picture: gtk::Picture = find(&button, &|w| w.is::<gtk::Picture>()).and_downcast().unwrap();
+        let icon: Option<gtk::Image> = find(&button, &|w| w.is::<gtk::Image>() && w.is_mapped()).and_downcast();
+        (button, picture.paintable(), icon)
+    };
+    let (_, shown, icon) = picture(&uris[0]);
+    let shown = shown.expect("tiene miniatura");
+    assert_eq!((shown.intrinsic_width(), shown.intrinsic_height(), icon), (336, 168, None));
+    let lock = |icon: Option<gtk::Image>| icon.expect("sale un icono").icon_name().as_deref() == Some("system-lock-screen-symbolic");
+    let (_, shown, icon) = picture(&uris[1]);
+    assert!(shown.is_none() && lock(icon), "con contraseña no se enseña la de antes");
+    let (_, shown, icon) = picture(&uris[2]);
+    assert!(shown.is_none() && !lock(icon));
+
     sidebar.start.set(start::Kind::Template, vec![Card { id: "t".into(), name: "Budget".into(), detail: None }]);
     settle();
     assert!(label(root, "Templates") && !label(root, "Recoverable"));
-    assert_eq!(shown(), 10);
-    find(root, &|w| w.widget_name() == "file:///3").unwrap().activate();
+    picture(&uris[0]).0.downcast::<gtk::Button>().unwrap().emit_clicked();
+    assert_eq!(choices.take(), [Choice::Open(uris[0].to_string())]);
+
+    // «Borrar recientes» borra también las miniaturas.
+    let images = glib::user_cache_dir().join("posy-prueba/recent");
+    assert_eq!(std::fs::read_dir(&images).unwrap().count(), 2);
+    uris.iter().for_each(|uri| manager.remove_item(uri).unwrap());
+    thumbnails::clean(APP);
+    assert_eq!(std::fs::read_dir(&images).unwrap().count(), 0);
+    sidebar.start.show_recent(APP);
     settle();
-    assert_eq!(choices.take(), [Choice::Open("file:///3".into())]);
-    sidebar.start.set_recent(vec![]);
-    settle();
-    assert!(!label(root, "History") && !label(root, "Templates") && label(root, "Budget"), "como antes de haber recientes");
+    assert!(!label(root, "History") && !label(root, "Templates") && label(root, "Budget"), "como antes de haber historial");
     sidebar.start.set(start::Kind::Template, vec![]);
     sidebar.set_starting(false);
     settle();
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 fn outline(sidebar: &Sidebar, root: &gtk::Widget) {

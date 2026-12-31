@@ -31,11 +31,9 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 .posy-start { padding: 6px 0; }
 .posy-section { padding: 10px 16px 4px; }
 .posy-section:first-child { padding-top: 4px; }
-.posy-recent { padding-top: 0; padding-bottom: 6px; background: none; }
-.posy-recent > row { padding: 6px 10px; min-height: 0; }
-.posy-recent .posy-detail { font-size: smaller; }
 .posy-card { padding: 8px 12px; margin: 2px 0; font-weight: normal; }
-.posy-card .posy-detail { font-size: smaller; }
+.posy-start .posy-row { padding: 6px 10px; margin: 1px 6px; font-weight: normal; }
+.posy-start .posy-detail { font-size: smaller; }
 .posy-thumbnail { border-radius: 6px; background: white; box-shadow: 0 0 0 1px alpha(black, 0.12); }
 /* La miniatura es blanca también con el tema oscuro. */
 .posy-lock { color: alpha(black, 0.55); }

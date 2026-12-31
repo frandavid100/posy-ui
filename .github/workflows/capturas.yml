@@ -30,11 +30,12 @@ jobs:
           n=400
           for s in light dark; do
             l=prefer-$s; [ $s = light ] && l=default
-            n=$((n+1)); (one $n solo-$s $l VISTA=recientes APP=petal) &
-            n=$((n+1)); (one $n todo-$s $l VISTA=inicio APP=petal ALTO=1000) &
+            n=$((n+1)); (one $n filas-$s $l VISTA=inicio APP=petal ALTO=1000 FILAS=1) &
+            n=$((n+1)); (one $n fichas-$s $l VISTA=inicio APP=petal ALTO=1000) &
+            n=$((n+1)); (one $n solo-filas-$s $l VISTA=recientes APP=petal ALTO=1000 FILAS=1) &
+            n=$((n+1)); (one $n solo-fichas-$s $l VISTA=recientes APP=petal ALTO=1000) &
           done
           sleep 24; rm -rf salida/config
-      - run: bash .github/recientes.sh > salida/flatpak.txt 2>&1 || true
       - run: .github/gnome.sh pruebas > salida/pruebas.txt 2>&1 || true
       - if: always()
         run: |

@@ -227,7 +227,17 @@ fn fill_start(sidebar: &Rc<Sidebar>, petal: bool) {
     };
     // `VISTA=recientes`: sin nada que recuperar ni plantillas. `SIN_RECIENTES` los quita.
     if std::env::var_os("SIN_RECIENTES").is_none() {
-        sidebar.start.set_recent(recent.iter().map(|(name, folder)| card(name, name, Some(folder))).collect());
+        use start::Kind::Recent;
+        sidebar.start.set(Recent, recent.iter().map(|(name, folder)| card(name, name, Some(folder))).collect());
+        // La última tiene contraseña, y la penúltima aún no tiene miniatura.
+        for (i, (name, _)) in recent.iter().enumerate().take(6) {
+            if std::env::var_os("VERTICAL").is_some() {
+                sidebar.start.set_preview(Recent, name, &sheet(i));
+            } else {
+                sidebar.start.set_preview(Recent, name, &drawing(petal, [0, 2, 3, 1, 4, 5][i], 190.0));
+            }
+        }
+        sidebar.start.set_locked(Recent, recent[7].0);
     }
     let only = std::env::var("VISTA").is_ok_and(|v| v == "recientes");
     let mut copies = vec![card("1", saved, Some("29/12/26 13:52"))];
@@ -461,5 +471,20 @@ fn drawing(petal: bool, which: usize, width: f64) -> gdk::Paintable {
         }
     }
     drop(cr);
+    snapshot.to_paintable(None).unwrap()
+}
+
+/// Una página de texto, como las de Leaf.
+fn sheet(which: usize) -> gdk::Paintable {
+    let snapshot = gtk::Snapshot::new();
+    let block = |color: u32, x: f32, y: f32, w: f32, h: f32| {
+        let part = |shift: u32| f32::from((color >> shift) as u8) / 255.0;
+        snapshot.append_color(&gdk::RGBA::new(part(16), part(8), part(0), 1.0), &gtk::graphene::Rect::new(x, y, w, h));
+    };
+    block(0xffffff, 0.0, 0.0, 210.0, 297.0);
+    block(0x3d3846, 25.0, 30.0, 90.0 + 8.0 * which as f32, 8.0);
+    for line in 0..18_u8 {
+        block(0xc0bfbc, 25.0, 55.0 + 11.0 * f32::from(line), if line % 6 == 5 { 90.0 } else { 160.0 }, 4.0);
+    }
     snapshot.to_paintable(None).unwrap()
 }
