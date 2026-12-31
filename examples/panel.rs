@@ -1,5 +1,5 @@
 //! El panel lateral de Stem, sin sus documentos; con `APP=petal`, el de Petal.
-//! `VISTA` elige lo que se ve al abrir: inicio, candado, hojas, estructura, revision, comparar, motivo o buscar.
+//! `VISTA` elige lo que se ve al abrir: inicio, recientes, candado, hojas, estructura, revision, comparar, motivo o buscar.
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -82,8 +82,8 @@ fn build(app: &adw::Application) {
 
     let which = std::env::var("VISTA").unwrap_or_default();
     let title = match (which.as_str(), petal) {
-        ("inicio" | "candado", true) => "Presentación sin título",
-        ("inicio" | "candado", false) => "Libro sin título",
+        ("inicio" | "recientes" | "candado", true) => "Presentación sin título",
+        ("inicio" | "recientes" | "candado", false) => "Libro sin título",
         (_, true) => "Un jardín para las abejas.pptx",
         _ => "El huerto de la azotea.xlsx",
     };
@@ -93,7 +93,7 @@ fn build(app: &adw::Application) {
     narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
     window.add_breakpoint(narrow);
     match which.as_str() {
-        "inicio" | "candado" => {
+        "inicio" | "recientes" | "candado" => {
             page.set_paintable(Some(&drawing(petal, 9, 900.0)));
             sidebar.set_starting(true);
         }
@@ -202,15 +202,56 @@ fn connect_search(search: &Rc<Search>, petal: bool, close: impl Fn() + 'static) 
 fn fill_start(sidebar: &Rc<Sidebar>, petal: bool) {
     let card = |id: &str, name: &str, detail: Option<&str>| Card { id: id.into(), name: name.into(), detail: detail.map(Into::into) };
     let (saved, templates): (_, [&str; 2]) = if petal { ("Charla del vivero", ["Clase", "Informe breve"]) } else { ("Cuentas del vivero", ["Presupuesto", "Lista de tareas"]) };
+    let recent: [(&str, &str); 8] = if petal {
+        [
+            ("Un jardín para las abejas.pptx", "Documentos"),
+            ("Charla del vivero.pptx", "Vivero"),
+            ("Plantas de interior.pptx", "Vivero"),
+            ("Reunión de vecinos.pptx", "Escritorio"),
+            ("Curso de poda, primera parte.pptx", "Cursos"),
+            ("Curso de poda, segunda parte.pptx", "Cursos"),
+            ("Aves del parque.odp", "Descargas"),
+            ("Presupuesto 2027.pptx", "Documentos"),
+        ]
+    } else {
+        [
+            ("El huerto de la azotea.xlsx", "Documentos"),
+            ("Cuentas del vivero.xlsx", "Vivero"),
+            ("Riego por semanas.ods", "Vivero"),
+            ("Gastos de la comunidad.xlsx", "Escritorio"),
+            ("Lista de semillas, primavera y verano.xlsx", "Huerto"),
+            ("Cosecha 2025.xlsx", "Huerto"),
+            ("Socios.csv", "Descargas"),
+            ("Presupuesto 2027.xlsx", "Documentos"),
+        ]
+    };
+    // `VISTA=recientes`: sin nada que recuperar ni plantillas. `SIN_RECIENTES` los quita.
+    if std::env::var_os("SIN_RECIENTES").is_none() {
+        use start::Kind::Recent;
+        sidebar.start.set(Recent, recent.iter().map(|(name, folder)| card(name, name, Some(folder))).collect());
+        // La última tiene contraseña, y la penúltima aún no tiene miniatura.
+        for (i, (name, _)) in recent.iter().enumerate().take(6) {
+            if std::env::var_os("VERTICAL").is_some() {
+                sidebar.start.set_preview(Recent, name, &sheet(i));
+            } else {
+                sidebar.start.set_preview(Recent, name, &drawing(petal, [0, 2, 3, 1, 4, 5][i], 190.0));
+            }
+        }
+        sidebar.start.set_locked(Recent, recent[7].0);
+    }
+    let only = std::env::var("VISTA").is_ok_and(|v| v == "recientes");
     let mut copies = vec![card("1", saved, Some("29/12/26 13:52"))];
     // `VISTA=candado`: una de las copias tiene contraseña.
     if std::env::var("VISTA").is_ok_and(|v| v == "candado") {
         copies.insert(0, card("2", if petal { "Notas del curso" } else { "Nóminas" }, Some("29/12/26 14:10")));
     }
+    if only {
+        copies.clear();
+    }
     sidebar.start.set(start::Kind::Recovery, copies);
     sidebar.start.set_locked(start::Kind::Recovery, "2");
     sidebar.start.set_preview(start::Kind::Recovery, "1", &drawing(petal, 2, 190.0));
-    sidebar.start.set(start::Kind::Template, templates.iter().map(|name| card(name, name, None)).collect());
+    sidebar.start.set(start::Kind::Template, templates.iter().filter(|_| !only).map(|name| card(name, name, None)).collect());
     for (i, name) in templates.iter().enumerate() {
         sidebar.start.set_preview(start::Kind::Template, name, &drawing(petal, i + 4, 190.0));
     }
@@ -430,5 +471,20 @@ fn drawing(petal: bool, which: usize, width: f64) -> gdk::Paintable {
         }
     }
     drop(cr);
+    snapshot.to_paintable(None).unwrap()
+}
+
+/// Una página de texto, como las de Leaf.
+fn sheet(which: usize) -> gdk::Paintable {
+    let snapshot = gtk::Snapshot::new();
+    let block = |color: u32, x: f32, y: f32, w: f32, h: f32| {
+        let part = |shift: u32| f32::from((color >> shift) as u8) / 255.0;
+        snapshot.append_color(&gdk::RGBA::new(part(16), part(8), part(0), 1.0), &gtk::graphene::Rect::new(x, y, w, h));
+    };
+    block(0xffffff, 0.0, 0.0, 210.0, 297.0);
+    block(0x3d3846, 25.0, 30.0, 90.0 + 8.0 * which as f32, 8.0);
+    for line in 0..18_u8 {
+        block(0xc0bfbc, 25.0, 55.0 + 11.0 * f32::from(line), if line % 6 == 5 { 90.0 } else { 160.0 }, 4.0);
+    }
     snapshot.to_paintable(None).unwrap()
 }

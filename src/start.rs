@@ -1,4 +1,4 @@
-//! Inicio: los documentos por recuperar y las plantillas, en una pestaña que aún no se ha tocado.
+//! Inicio: los documentos por recuperar, las plantillas y el historial, en una pestaña que aún no se ha tocado.
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
@@ -7,11 +7,12 @@ use std::{
 };
 
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::{
     i18n::{fill, text},
     style,
+    thumbnails::{self, Thumbnail},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +28,8 @@ pub struct Card {
 pub enum Kind {
     Recovery,
     Template,
+    /// El historial. Lo llena [`Start::show_recent`].
+    Recent,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,29 +39,39 @@ pub enum Choice {
     Discard(String),
     Template(String),
     TemplatesFolder,
+    /// La dirección de un reciente, como la da [`recent`].
+    Open(String),
 }
+
+/// Cuántos recientes se ven; en el menú de la app hay los mismos.
+const RECENT: usize = 10;
 
 /// El ancho de las miniaturas, el mismo que en Leaf.
 const WIDTH: i32 = 168;
 
+const LOCK: &str = "system-lock-screen-symbolic";
+
 pub struct Start {
     pub root: gtk::Box,
     pub(crate) footer: gtk::Box,
-    groups: [Group; 2],
+    groups: [Group; 3],
     run: Rc<Run>,
 }
 
 type Run = RefCell<Option<Rc<dyn Fn(Choice)>>>;
 
-/// La miniatura, y un candado para cuando no se puede enseñar.
+/// La miniatura, y un icono para cuando no hay: un candado o el tipo de archivo.
+#[derive(Clone)]
 struct Preview {
     root: gtk::Overlay,
     picture: gtk::Picture,
-    lock: gtk::Image,
+    icon: gtk::Image,
 }
 
 struct Group {
     root: gtk::Box,
+    /// Solo sale si también hay historial.
+    title: gtk::Label,
     cards: RefCell<Vec<(Card, Preview)>>,
 }
 
@@ -66,11 +79,13 @@ impl Start {
     pub(crate) fn new() -> Self {
         style::install();
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-start"]).build();
-        let groups = [(); 2].map(|_| {
-            let group = gtk::Box::builder().orientation(gtk::Orientation::Vertical).visible(false).build();
-            root.append(&group);
-            Group { root: group, cards: RefCell::default() }
-        });
+        let column = || gtk::Box::builder().orientation(gtk::Orientation::Vertical).visible(false).build();
+        let title = |name: &str| gtk::Label::builder().label(name).xalign(0.0).css_classes(["heading", "posy-section"]).build();
+        let groups = [text("Recoverable"), text("Templates"), text("History")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
+        for group in &groups {
+            root.append(&group.title);
+            root.append(&group.root);
+        }
         let run: Rc<Run> = Rc::default();
         let label = gtk::Label::builder().label(text("Open Templates Folder")).ellipsize(gtk::pango::EllipsizeMode::End).build();
         let folder = gtk::Button::builder().child(&label).hexpand(true).tooltip_text(text("Open Templates Folder")).build();
@@ -81,7 +96,9 @@ impl Start {
         ));
         let footer = gtk::Box::builder().css_classes(["posy-add"]).valign(gtk::Align::End).build();
         footer.append(&folder);
-        Self { root, footer, groups, run }
+        let start = Self { root, footer, groups, run };
+        start.name_groups();
+        start
     }
 
     /// Lo que se ha elegido. Descartar ya viene confirmado.
@@ -102,36 +119,69 @@ impl Start {
         group.root.set_visible(!cards.is_empty());
         let new = cards.into_iter().map(|card| {
             let picture = gtk::Picture::builder().can_shrink(true).halign(gtk::Align::Center).overflow(gtk::Overflow::Hidden).css_classes(["posy-thumbnail"]).build();
-            let lock = gtk::Image::builder().icon_name("system-lock-screen-symbolic").pixel_size(32).css_classes(["posy-lock"]).can_target(false).visible(false).build();
+            let icon = gtk::Image::builder().pixel_size(32).css_classes(["posy-lock"]).can_target(false).visible(false).build();
             let root = gtk::Overlay::builder().child(&picture).halign(gtk::Align::Center).build();
-            root.add_overlay(&lock);
-            let preview = Preview { root, picture, lock };
+            root.add_overlay(&icon);
+            let preview = Preview { root, picture, icon };
             let before = old.iter().find(|(o, _)| o.id == card.id && o.detail == card.detail).map(|(_, p)| p);
-            paint(&preview.picture, before.and_then(|p| p.picture.paintable()).as_ref());
+            preview.paint(before.and_then(|p| p.picture.paintable()).as_ref());
             let button = self.card(kind, &card, &preview);
             group.root.append(&button);
-            if before.is_some_and(|p| p.lock.get_visible()) {
-                preview.set_locked(true);
+            if before.is_some_and(Preview::is_locked) {
+                preview.lock();
+            } else if kind == Kind::Recent && preview.picture.paintable().is_none() {
+                let (kind, _) = gio::content_type_guess(Some(&card.name), None::<&[u8]>);
+                preview.icon.set_from_gicon(&gio::content_type_get_symbolic_icon(&kind));
+                preview.icon.set_visible(true);
             }
             (card, preview)
         });
         let new = new.collect();
         group.cards.replace(new);
+        self.name_groups();
+    }
+
+    /// Llena el historial con lo que la app ha apuntado con su nombre en `gtk::RecentManager`, y con las
+    /// miniaturas de [`thumbnails::keep`]. No abre ningún archivo. Hay que llamarla al enseñar el panel y
+    /// cuando avise `gtk::RecentManager`.
+    pub fn show_recent(&self, app: &str) {
+        let cards = recent(app);
+        let ids: Vec<_> = cards.iter().map(|card| card.id.clone()).collect();
+        self.set(Kind::Recent, cards);
+        let group = &self.groups[Kind::Recent as usize];
+        let previews: Vec<_> = group.cards.borrow().iter().map(|(_, preview)| preview.clone()).collect();
+        let app = app.to_owned();
+        glib::spawn_future_local(async move {
+            let Ok(found) = gio::spawn_blocking(move || thumbnails::load(&app, &ids)).await else { return };
+            for (preview, found) in previews.iter().zip(found) {
+                match found {
+                    Some(Thumbnail::Image(image)) => preview.show(image.upcast_ref()),
+                    Some(Thumbnail::Locked) => preview.lock(),
+                    None => {}
+                }
+            }
+        });
+    }
+
+    /// Con historial, cada grupo lleva su título; sin él, como en Leaf, no hacen falta.
+    fn name_groups(&self) {
+        let any = |kind: Kind| !self.groups[kind as usize].cards.borrow().is_empty();
+        for kind in [Kind::Recovery, Kind::Template, Kind::Recent] {
+            self.groups[kind as usize].title.set_visible(any(Kind::Recent) && any(kind));
+        }
     }
 
     /// Pone la miniatura cuando la app la tiene dibujada; se ajusta al ancho del panel.
     pub fn set_preview(&self, kind: Kind, id: &str, image: &impl IsA<gdk::Paintable>) {
         if let Some((_, preview)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
-            preview.set_locked(false);
-            paint(&preview.picture, Some(image.upcast_ref()));
+            preview.show(image.upcast_ref());
         }
     }
 
     /// Pone un candado en vez de la miniatura, en un documento con contraseña. `set_preview` lo quita.
     pub fn set_locked(&self, kind: Kind, id: &str) {
         if let Some((_, preview)) = self.groups[kind as usize].cards.borrow().iter().find(|(card, _)| card.id == id) {
-            paint(&preview.picture, None);
-            preview.set_locked(true);
+            preview.lock();
         }
     }
 
@@ -147,6 +197,7 @@ impl Start {
                 .lines(lines)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .max_width_chars(1)
+                .justify(gtk::Justification::Center)
                 .build()
         };
         content.append(&label(&card.name, 2));
@@ -164,7 +215,11 @@ impl Start {
         button.update_property(&[gtk::accessible::Property::Label(&name)]);
         let (run, id) = (Rc::downgrade(&self.run), card.id.clone());
         button.connect_clicked(move |_| {
-            let choice = if kind == Kind::Recovery { Choice::Recover(id.clone()) } else { Choice::Template(id.clone()) };
+            let choice = match kind {
+                Kind::Recovery => Choice::Recover,
+                Kind::Template => Choice::Template,
+                Kind::Recent => Choice::Open,
+            }(id.clone());
             run.upgrade().iter().for_each(|run| choose(run, choice.clone()));
         });
         let overlay = gtk::Overlay::builder().child(&button).halign(gtk::Align::Center).build();
@@ -191,12 +246,35 @@ impl Start {
 }
 
 impl Preview {
-    fn set_locked(&self, locked: bool) {
-        self.lock.set_visible(locked);
+    fn is_locked(&self) -> bool {
+        self.icon.get_visible() && self.icon.icon_name().as_deref() == Some(LOCK)
+    }
+
+    fn lock(&self) {
+        self.paint(None);
+        self.icon.set_icon_name(Some(LOCK));
+        self.icon.set_visible(true);
+        self.describe(text("Password Protected"));
+    }
+
+    fn show(&self, image: &gdk::Paintable) {
+        self.icon.set_visible(false);
+        self.paint(Some(image));
+        self.describe("");
+    }
+
+    fn describe(&self, state: &str) {
         // El botón ya tiene su nombre; esto se lee después.
         if let Some(button) = self.root.ancestor(gtk::Button::static_type()) {
-            button.update_property(&[gtk::accessible::Property::Description(if locked { text("Password Protected") } else { "" })]);
+            button.update_property(&[gtk::accessible::Property::Description(state)]);
         }
+    }
+
+    fn paint(&self, image: Option<&gdk::Paintable>) {
+        let ratio = image.map(|i| i.intrinsic_aspect_ratio()).filter(|r| *r > 0.0).unwrap_or(1.6);
+        // Una página vertical, como en Leaf, no pasa de vez y media su ancho.
+        self.picture.set_size_request(WIDTH, ((WIDTH as f64 / ratio) as i32).min(WIDTH * 3 / 2));
+        self.picture.set_paintable(image);
     }
 }
 
@@ -208,13 +286,6 @@ fn choose(run: &Run, choice: Choice) {
     }
 }
 
-fn paint(picture: &gtk::Picture, image: Option<&gdk::Paintable>) {
-    let ratio = image.map(|i| i.intrinsic_aspect_ratio()).filter(|r| *r > 0.0).unwrap_or(1.6);
-    // Una página vertical, como en Leaf, no pasa de vez y media su ancho.
-    picture.set_size_request(WIDTH, ((WIDTH as f64 / ratio) as i32).min(WIDTH * 3 / 2));
-    picture.set_paintable(image);
-}
-
 async fn confirm(parent: &impl IsA<gtk::Widget>, name: &str) -> bool {
     let body = fill(text("The recovery copy of “{name}” will be permanently deleted. This cannot be undone."), &[("name", name)]);
     let dialog = adw::AlertDialog::new(Some(text("Discard Recovery?")), Some(&body));
@@ -223,6 +294,33 @@ async fn confirm(parent: &impl IsA<gtk::Widget>, name: &str) -> bool {
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     dialog.choose_future(Some(parent)).await == "discard"
+}
+
+/// Los archivos que la app ha apuntado con su nombre en la lista de GTK y siguen en su sitio, del
+/// último al primero.
+pub fn recent(app: &str) -> Vec<Card> {
+    let mut items: Vec<_> = gtk::RecentManager::default().items().into_iter().filter(|item| item.has_application(app)).collect();
+    items.sort_by_key(|item| std::cmp::Reverse(item.modified().to_unix()));
+    let files = items.into_iter().filter(|item| item.exists()).filter_map(|item| Some((item.uri(), gio::File::for_uri(&item.uri()).path()?)));
+    files.take(RECENT).map(|(uri, path)| Card { id: uri.into(), name: file_name(&path), detail: folder(&path) }).collect()
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// El nombre de la carpeta. El portal de Flatpak da a cada archivo una ruta propia y guarda la de
+/// verdad en un atributo; los portales antiguos no, y entonces no se sabe.
+fn folder(path: &Path) -> Option<String> {
+    const REAL: &str = "xattr::document-portal.host-path";
+    let real = gio::File::for_path(path).query_info(REAL, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE).ok().and_then(|info| info.attribute_as_string(REAL));
+    let real = match real {
+        Some(real) => PathBuf::from(real.trim_end_matches("\\x00")),
+        None if path.starts_with(glib::user_runtime_dir().join("doc")) => return None,
+        None => path.to_path_buf(),
+    };
+    let folder = real.parent()?;
+    Some(if folder == glib::home_dir() { text("Home Folder").into() } else { file_name(folder) }).filter(|name| !name.is_empty())
 }
 
 /// La carpeta de plantillas del sistema, o `None` si el usuario no tiene.

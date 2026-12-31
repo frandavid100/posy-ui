@@ -18,6 +18,7 @@ pub mod shortcuts;
 pub mod sidebar;
 pub mod start;
 mod style;
+pub mod thumbnails;
 pub mod updates;
 pub mod watch;
 pub mod zoom;

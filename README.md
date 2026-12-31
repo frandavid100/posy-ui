@@ -277,6 +277,15 @@ sidebar.set_starting(true); // al abrir una pestaña; false al empezar a escribi
   estuviera escondido. Al recuperar o descartar una, hay que quitarla de las demás pestañas.
 - Si una copia tiene contraseña, `set_locked` pone un candado en vez de la miniatura.
 - `Choice::Discard` llega ya confirmado.
+- El historial son los archivos que la app apunta en `gtk::RecentManager` con su nombre, los mismos del menú
+  «Abrir reciente». `start.show_recent("Stem")` lo llena; se llama al enseñar el panel y cuando avise
+  `RecentManager`. Al pulsar llega `Choice::Open` con la dirección. Sale el último, después de las plantillas.
+- Sus miniaturas las guarda la app, después de apuntar el archivo al abrirlo o guardarlo, con
+  `thumbnails::keep("Stem", &uri, Some(&imagen))`. Con contraseña, `None`: borra la que hubiera y sale un candado. Sin
+  miniatura sale el icono del tipo de archivo. El panel no abre ningún documento. Después de «Borrar recientes»
+  hay que llamar a `thumbnails::clean`.
+- En Flatpak, un archivo abierto desde Archivos deja el historial al cerrar la sesión, porque pierde el permiso. Los
+  elegidos en el diálogo de abrir o de guardar se quedan.
 - `start::templates_folder` y `start::templates` buscan las plantillas del sistema. Una plantilla se
   abre como documento nuevo, sin su ruta, para no escribir encima.
 
