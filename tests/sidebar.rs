@@ -48,6 +48,7 @@ fn sidebar() {
     frame(&sidebar, &root);
     assert_eq!(views.take(), [View::Start, View::Review, View::Start, View::Review, View::Search, View::Review, View::Pages, View::Outline, View::Search, View::Outline]);
     home(&sidebar, &root, &window);
+    recent(&sidebar, &root);
     outline(&sidebar, &root);
     review(&sidebar, &root);
     reveal(&sidebar, &window);
@@ -215,6 +216,36 @@ fn home(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
         settle();
         assert_eq!(choices.take(), expected);
     }
+}
+
+/// Los recientes: más si están solos, y con títulos solo si hay algo más.
+fn recent(sidebar: &Sidebar, root: &gtk::Widget) {
+    let card = |i: usize| Card { id: format!("file:///{i}"), name: format!("a <b> & {i}.xlsx"), detail: Some("Documents".into()) };
+    let (choices, run) = log();
+    sidebar.start.connect_choice(run);
+    sidebar.start.set(start::Kind::Recovery, vec![]);
+    sidebar.start.set(start::Kind::Template, vec![]);
+    sidebar.set_starting(true);
+    settle();
+    assert!(!label(root, "Recent"));
+    sidebar.start.set_recent((0..10).map(card).collect());
+    settle();
+    let shown = || (0..10).filter(|i| label(root, &card(*i).name)).count();
+    assert!(label(root, "Recent") && !label(root, "Templates"));
+    assert_eq!(shown(), 10);
+    sidebar.start.set(start::Kind::Template, vec![Card { id: "t".into(), name: "Budget".into(), detail: None }]);
+    settle();
+    assert!(label(root, "Templates") && !label(root, "To Recover"));
+    assert_eq!(shown(), 5);
+    find(root, &|w| w.widget_name() == "file:///3").unwrap().activate();
+    settle();
+    assert_eq!(choices.take(), [Choice::Open("file:///3".into())]);
+    sidebar.start.set_recent(vec![]);
+    settle();
+    assert!(!label(root, "Recent") && !label(root, "Templates") && label(root, "Budget"), "como antes de haber recientes");
+    sidebar.start.set(start::Kind::Template, vec![]);
+    sidebar.set_starting(false);
+    settle();
 }
 
 fn outline(sidebar: &Sidebar, root: &gtk::Widget) {

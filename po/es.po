@@ -308,3 +308,15 @@ msgstr "Se perderán los cambios que no has guardado. Guarda una copia para cons
 
 msgid "Discard and Reload"
 msgstr "Descartar y recargar"
+
+msgid "To Recover"
+msgstr "Por recuperar"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "Templates"
+msgstr "Plantillas"
+
+msgid "Home Folder"
+msgstr "Carpeta personal"

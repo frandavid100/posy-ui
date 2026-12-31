@@ -1,4 +1,4 @@
-//! Inicio: los documentos por recuperar y las plantillas, en una pestaña que aún no se ha tocado.
+//! Inicio: los documentos por recuperar, los recientes y las plantillas, en una pestaña que aún no se ha tocado.
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
@@ -7,7 +7,7 @@ use std::{
 };
 
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::{
     i18n::{fill, text},
@@ -36,7 +36,12 @@ pub enum Choice {
     Discard(String),
     Template(String),
     TemplatesFolder,
+    /// La dirección de un reciente, como la da [`recent`].
+    Open(String),
 }
+
+/// Cuántos recientes se ven si no hay nada más, y cuántos si comparten el sitio.
+const RECENT: (usize, usize) = (10, 5);
 
 /// El ancho de las miniaturas, el mismo que en Leaf.
 const WIDTH: i32 = 168;
@@ -45,6 +50,7 @@ pub struct Start {
     pub root: gtk::Box,
     pub(crate) footer: gtk::Box,
     groups: [Group; 2],
+    recent: Recent,
     run: Rc<Run>,
 }
 
@@ -57,8 +63,16 @@ struct Preview {
     lock: gtk::Image,
 }
 
+struct Recent {
+    root: gtk::Box,
+    list: gtk::ListBox,
+    cards: RefCell<Vec<Card>>,
+}
+
 struct Group {
     root: gtk::Box,
+    /// Los títulos solo salen si hay más de un grupo.
+    title: gtk::Label,
     cards: RefCell<Vec<(Card, Preview)>>,
 }
 
@@ -66,12 +80,27 @@ impl Start {
     pub(crate) fn new() -> Self {
         style::install();
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-start"]).build();
-        let groups = [(); 2].map(|_| {
-            let group = gtk::Box::builder().orientation(gtk::Orientation::Vertical).visible(false).build();
-            root.append(&group);
-            Group { root: group, cards: RefCell::default() }
-        });
+        let column = || gtk::Box::builder().orientation(gtk::Orientation::Vertical).visible(false).build();
+        let title = |name: &str| gtk::Label::builder().label(name).xalign(0.0).css_classes(["heading", "posy-section"]).build();
+        let groups = [text("To Recover"), text("Templates")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
+        let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["navigation-sidebar", "posy-recent"]).build();
+        list.update_property(&[gtk::accessible::Property::Label(text("Recent"))]);
+        let recent = Recent { root: column(), list, cards: RefCell::default() };
+        recent.root.append(&title(text("Recent")));
+        recent.root.append(&recent.list);
+        for (group, title) in [(&groups[0].root, Some(&groups[0].title)), (&recent.root, None), (&groups[1].root, Some(&groups[1].title))] {
+            if let Some(title) = title {
+                root.append(title);
+                title.set_visible(false);
+            }
+            root.append(group);
+        }
         let run: Rc<Run> = Rc::default();
+        recent.list.connect_row_activated(glib::clone!(
+            #[weak]
+            run,
+            move |_, row| choose(&run, Choice::Open(row.widget_name().into()))
+        ));
         let label = gtk::Label::builder().label(text("Open Templates Folder")).ellipsize(gtk::pango::EllipsizeMode::End).build();
         let folder = gtk::Button::builder().child(&label).hexpand(true).tooltip_text(text("Open Templates Folder")).build();
         folder.connect_clicked(glib::clone!(
@@ -81,7 +110,7 @@ impl Start {
         ));
         let footer = gtk::Box::builder().css_classes(["posy-add"]).valign(gtk::Align::End).build();
         footer.append(&folder);
-        Self { root, footer, groups, run }
+        Self { root, footer, groups, recent, run }
     }
 
     /// Lo que se ha elegido. Descartar ya viene confirmado.
@@ -117,6 +146,50 @@ impl Start {
         });
         let new = new.collect();
         group.cards.replace(new);
+        self.share();
+    }
+
+    /// Los archivos recientes, del último al primero. `id` es la dirección y `detail`, la carpeta.
+    pub fn set_recent(&self, cards: Vec<Card>) {
+        if *self.recent.cards.borrow() == cards {
+            return;
+        }
+        self.recent.list.remove_all();
+        for card in &cards {
+            let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).build();
+            // Por el medio, para que se vean el principio y la extensión.
+            let label = |text: &str| gtk::Label::builder().label(text).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::Middle).build();
+            content.append(&label(&card.name));
+            let mut name = card.name.clone();
+            if let Some(detail) = &card.detail {
+                let detail_label = label(detail);
+                detail_label.add_css_class("dim-label");
+                detail_label.add_css_class("posy-detail");
+                content.append(&detail_label);
+                name = format!("{name}, {detail}");
+            }
+            let row = gtk::ListBoxRow::builder().child(&content).tooltip_text(&name).name(&card.id).build();
+            row.update_property(&[gtk::accessible::Property::Label(&name)]);
+            self.recent.list.append(&row);
+        }
+        self.recent.cards.replace(cards);
+        self.share();
+    }
+
+    /// Cuántos recientes caben y si hacen falta los títulos, según lo que haya.
+    fn share(&self) {
+        let recent = !self.recent.cards.borrow().is_empty();
+        let others = self.groups.iter().filter(|g| !g.cards.borrow().is_empty()).count();
+        self.recent.root.set_visible(recent);
+        for group in &self.groups {
+            group.title.set_visible(recent && !group.cards.borrow().is_empty());
+        }
+        let most = if others == 0 { RECENT.0 } else { RECENT.1 };
+        let mut i = 0;
+        while let Some(row) = self.recent.list.row_at_index(i) {
+            row.set_visible((i as usize) < most);
+            i += 1;
+        }
     }
 
     /// Pone la miniatura cuando la app la tiene dibujada; se ajusta al ancho del panel.
@@ -223,6 +296,29 @@ async fn confirm(parent: &impl IsA<gtk::Widget>, name: &str) -> bool {
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     dialog.choose_future(Some(parent)).await == "discard"
+}
+
+/// Los archivos que la app ha apuntado con su nombre en la lista de GTK y siguen en su sitio, del
+/// último al primero. Hay que volver a pedirlos cuando avise `gtk::RecentManager`.
+pub fn recent(app: &str) -> Vec<Card> {
+    let mut items: Vec<_> = gtk::RecentManager::default().items().into_iter().filter(|item| item.has_application(app)).collect();
+    items.sort_by_key(|item| std::cmp::Reverse(item.modified().to_unix()));
+    let files = items.into_iter().filter(|item| item.exists()).filter_map(|item| Some((item.uri(), gio::File::for_uri(&item.uri()).path()?)));
+    files.take(RECENT.0).map(|(uri, path)| Card { id: uri.into(), name: file_name(&path), detail: folder(&path) }).collect()
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// El nombre de la carpeta. El portal de Flatpak da a cada archivo una ruta propia y guarda la de
+/// verdad en un atributo.
+fn folder(path: &Path) -> Option<String> {
+    const REAL: &str = "xattr::document-portal.host-path";
+    let real = gio::File::for_path(path).query_info(REAL, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE).ok().and_then(|info| info.attribute_as_string(REAL));
+    let real = real.map_or_else(|| path.to_path_buf(), |real| PathBuf::from(real.trim_end_matches("\\x00")));
+    let folder = real.parent()?;
+    Some(if folder == glib::home_dir() { text("Home Folder").into() } else { file_name(folder) }).filter(|name| !name.is_empty())
 }
 
 /// La carpeta de plantillas del sistema, o `None` si el usuario no tiene.
