@@ -64,7 +64,7 @@ struct Preview {
 }
 
 struct Recent {
-    root: gtk::Box,
+    title: gtk::Label,
     list: gtk::ListBox,
     cards: RefCell<Vec<Card>>,
 }
@@ -85,16 +85,13 @@ impl Start {
         let groups = [text("Recoverable"), text("Templates")].map(|name| Group { root: column(), title: title(name), cards: RefCell::default() });
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["navigation-sidebar", "posy-recent"]).build();
         list.update_property(&[gtk::accessible::Property::Label(text("History"))]);
-        let recent = Recent { root: column(), list, cards: RefCell::default() };
-        recent.root.append(&title(text("History")));
-        recent.root.append(&recent.list);
-        for (group, title) in [(&groups[0].root, Some(&groups[0].title)), (&groups[1].root, Some(&groups[1].title)), (&recent.root, None)] {
-            if let Some(title) = title {
-                root.append(title);
-                title.set_visible(false);
-            }
-            root.append(group);
+        let recent = Recent { title: title(text("History")), list, cards: RefCell::default() };
+        for group in &groups {
+            root.append(&group.title);
+            root.append(&group.root);
         }
+        root.append(&recent.title);
+        root.append(&recent.list);
         let run: Rc<Run> = Rc::default();
         recent.list.connect_row_activated(glib::clone!(
             #[weak]
@@ -110,7 +107,9 @@ impl Start {
         ));
         let footer = gtk::Box::builder().css_classes(["posy-add"]).valign(gtk::Align::End).build();
         footer.append(&folder);
-        Self { root, footer, groups, recent, run }
+        let start = Self { root, footer, groups, recent, run };
+        start.name_groups();
+        start
     }
 
     /// Lo que se ha elegido. Descartar ya viene confirmado.
@@ -179,7 +178,8 @@ impl Start {
     /// Con historial, cada grupo lleva su título; sin él, como en Leaf, no hacen falta.
     fn name_groups(&self) {
         let recent = !self.recent.cards.borrow().is_empty();
-        self.recent.root.set_visible(recent);
+        self.recent.title.set_visible(recent);
+        self.recent.list.set_visible(recent);
         for group in &self.groups {
             group.title.set_visible(recent && !group.cards.borrow().is_empty());
         }
@@ -305,11 +305,15 @@ fn file_name(path: &Path) -> String {
 }
 
 /// El nombre de la carpeta. El portal de Flatpak da a cada archivo una ruta propia y guarda la de
-/// verdad en un atributo.
+/// verdad en un atributo; los portales antiguos no, y entonces no se sabe.
 fn folder(path: &Path) -> Option<String> {
     const REAL: &str = "xattr::document-portal.host-path";
     let real = gio::File::for_path(path).query_info(REAL, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE).ok().and_then(|info| info.attribute_as_string(REAL));
-    let real = real.map_or_else(|| path.to_path_buf(), |real| PathBuf::from(real.trim_end_matches("\\x00")));
+    let real = match real {
+        Some(real) => PathBuf::from(real.trim_end_matches("\\x00")),
+        None if path.starts_with(glib::user_runtime_dir().join("doc")) => return None,
+        None => path.to_path_buf(),
+    };
     let folder = real.parent()?;
     Some(if folder == glib::home_dir() { text("Home Folder").into() } else { file_name(folder) }).filter(|name| !name.is_empty())
 }
