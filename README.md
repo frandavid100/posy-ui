@@ -52,6 +52,7 @@ bar.follow(Some("table")); // al cambiar la selección
 ```
 
 - `of` pone la herramienta delante cuando se selecciona su elemento; `only_of` la enseña solo entonces.
+- `hidden_first` pasa una herramienta a ⋮ antes que las demás cuando falta sitio, sin cambiar el orden.
 - El segundo argumento de `Toolbar::new` va a la derecha, como el resumen de la selección de Stem.
 - `set_customizable` añade a ⋮ «Personalizar la barra…», donde se eligen el sitio y el orden:
 
