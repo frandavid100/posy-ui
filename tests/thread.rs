@@ -144,7 +144,7 @@ fn thread() {
     thread.focus();
     let view = find(thread.root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>().unwrap();
     let line = view.height();
-    for letter in "Can you sum up the document for me?".chars() {
+    for letter in "Can you sum up the whole document for me, please?".chars() {
         view.buffer().insert_at_cursor(&letter.to_string());
         view.scroll_mark_onscreen(&view.buffer().get_insert());
         let shown = view.vadjustment().unwrap();
