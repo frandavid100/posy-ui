@@ -20,8 +20,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev librsvg2-common xvfb xauth gnome-keyring libsecret-1-0 dbus-x11
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: xvfb-run -a cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: xvfb-run -a cargo test --workspace --all-features --locked
         env:
           GSK_RENDERER: cairo
       - run: ai/tests/keyring.sh cargo test -p posy-ai --locked --test keys -- --ignored saving

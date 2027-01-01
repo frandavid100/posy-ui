@@ -13,7 +13,14 @@ pub(crate) fn body(account: &Account, request: &Request) -> Value {
     }
     for message in &request.messages {
         match message {
-            Message::User(text) => messages.push(json!({ "role": "user", "content": text })),
+            Message::User(text) => {
+                // Mistral y los modelos que siguen su plantilla no admiten al usuario justo después de un resultado.
+                let strict = !matches!(account.service, Service::OpenAi | Service::Google);
+                if strict && messages.last().is_some_and(|last| last["role"] == "tool") {
+                    messages.push(json!({ "role": "assistant", "content": "OK." }));
+                }
+                messages.push(json!({ "role": "user", "content": text }));
+            }
             Message::Assistant(answer) => messages.push(said(account.service, answer)),
             Message::Outcomes(outcomes) => messages.extend(outcomes.iter().map(|outcome| {
                 // Este formato no tiene otra manera de decir que ha fallado.

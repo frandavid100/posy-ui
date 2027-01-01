@@ -697,10 +697,14 @@ dependencies = [
 name = "posy-ui"
 version = "0.1.0"
 dependencies = [
+ "futures-channel",
+ "futures-util",
  "gtk4",
  "libadwaita",
  "objc2",
  "objc2-foundation",
+ "posy-ai",
+ "serde_json",
 ]
 
 [[package]]

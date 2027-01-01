@@ -355,6 +355,10 @@ sidebar.set_assistant(Some(chat.root.upcast_ref())); // solo con un servicio ele
 - `propose` enseña un cambio con Aceptar y Descartar. No toca el documento: eso lo hace la app.
 - Entiende el Markdown habitual de las respuestas. No carga imágenes ni pone enlaces: el texto de un
   documento podría usarlos para sacar datos fuera.
+- Con la función `ai` de Cargo, `Conversation::new(&chat, account, document)` lo une todo: guarda lo dicho,
+  envía, para, explica los errores y devuelve al modelo lo que se ha aceptado o descartado. La app solo
+  escribe `Document`: qué se lee, qué cambios puede pedir el modelo y cómo se enseñan y se aplican.
+  Al cambiar de servicio se empieza de nuevo, para no mandar a uno lo que se dijo a otro.
 - Maqueta: `APP=stem ESCENA=cambio cargo run --example assistant`.
 
 ## Atajos de teclado

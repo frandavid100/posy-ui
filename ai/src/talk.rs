@@ -47,6 +47,13 @@ pub struct Answer {
     pub(crate) raw: Option<(Service, Value)>,
 }
 
+impl Answer {
+    /// Una respuesta a medias, o escrita por la app.
+    pub fn new(text: &str) -> Self {
+        Self { text: text.into(), ..Default::default() }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Request {
     pub system: String,

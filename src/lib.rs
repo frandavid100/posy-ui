@@ -2,6 +2,8 @@
 pub mod about;
 pub mod assistant;
 pub mod bar;
+#[cfg(feature = "ai")]
+pub mod conversation;
 mod customize;
 pub mod dialogs;
 pub mod history;
