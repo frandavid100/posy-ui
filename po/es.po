@@ -326,3 +326,30 @@ msgstr "Tus cambios no se están guardando: {e}"
 
 msgid "The file is no longer in its folder."
 msgstr "El archivo ya no está en su carpeta."
+
+msgid "Punctuation"
+msgstr "Puntuación"
+
+msgid "Currency"
+msgstr "Monedas"
+
+msgid "Mathematics"
+msgstr "Matemáticas"
+
+msgid "Arrows"
+msgstr "Flechas"
+
+msgid "Greek Letters"
+msgstr "Letras griegas"
+
+msgid "Shapes and Marks"
+msgstr "Formas y marcas"
+
+msgid "Recently Used"
+msgstr "Usados hace poco"
+
+msgid "Symbols and Emoji"
+msgstr "Símbolos y emojis"
+
+msgid "Emoji"
+msgstr "Emojis"
