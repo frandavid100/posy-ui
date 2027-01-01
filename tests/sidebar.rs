@@ -315,6 +315,19 @@ fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
     row.emit_activate();
     list.emit_by_name::<()>("row-activated", &[&row]);
     assert_eq!(gone.borrow().last().unwrap(), "chart");
+    let (menus, run) = log();
+    sidebar.outline.connect_menu(move |id, x, y| {
+        assert!(x > 0.0 && y > 0.0, "el menú sale donde está la fila");
+        run(id.to_string());
+        true
+    });
+    let keys = list.observe_controllers();
+    let keys: gtk::EventControllerKey = (0..keys.n_items()).rev().find_map(|i| keys.item(i).and_downcast()).unwrap();
+    row.grab_focus();
+    let press = |key: gtk::gdk::Key| keys.emit_by_name::<bool>("key-pressed", &[&gtk::glib::translate::IntoGlib::into_glib(key), &0u32, &gtk::gdk::ModifierType::empty()]);
+    assert!(!press(gtk::gdk::Key::a) && menus.borrow().is_empty());
+    assert!(press(gtk::gdk::Key::Menu));
+    assert_eq!(menus.borrow().last().unwrap(), "chart");
 }
 
 fn review(sidebar: &Sidebar, root: &gtk::Widget) {

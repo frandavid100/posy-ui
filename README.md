@@ -296,6 +296,8 @@ sidebar.set_starting(true); // al abrir una pestaña; false al empezar a escribi
 
 `outline.set_kinds` pone el filtro, `outline.set` las filas con su nivel, y `connect_activated` dice a
 cuál hay que ir. `outline.select` marca dónde está el usuario.
+`outline.connect_menu` avisa del botón derecho, la pulsación larga y la tecla Menú sobre una fila, para que la
+app abra su menú. Ese menú cuelga de `outline.root`, no de la fila, que puede desaparecer con él abierto.
 
 ### Revisión
 

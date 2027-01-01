@@ -31,6 +31,7 @@ pub struct Outline {
 }
 
 type Run = RefCell<Option<Rc<dyn Fn(&str)>>>;
+type Menu = Rc<dyn Fn(&str, f64, f64) -> bool>;
 
 struct State {
     filter: gtk::DropDown,
@@ -124,6 +125,70 @@ impl Outline {
     /// Al elegir una fila, con el ratón o con Intro.
     pub fn connect_activated(&self, run: impl Fn(&str) + 'static) {
         self.state.run.replace(Some(Rc::new(run)));
+    }
+
+    /// Con el botón derecho, una pulsación larga o la tecla Menú sobre una fila. Recibe su elemento y el
+    /// sitio, contado en `root`: el menú tiene que colgar de ahí, porque las filas se rehacen. Devuelve si
+    /// ese elemento tiene menú.
+    pub fn connect_menu(&self, run: impl Fn(&str, f64, f64) -> bool + 'static) {
+        let run: Menu = Rc::new(run);
+        let open = glib::clone!(
+            #[weak(rename_to = state)]
+            self.state,
+            #[weak(rename_to = root)]
+            self.root,
+            #[upgrade_or]
+            false,
+            move |row: Option<gtk::ListBoxRow>, at: Option<(f64, f64)>| {
+                let Some(row) = row else { return false };
+                let Some(id) = state.rows.index(&row).and_then(|index| state.rows.with(index, |(item, _)| item.id.clone())) else { return false };
+                let (x, y) = at.unwrap_or((f64::from(row.width()) / 2.0, f64::from(row.height())));
+                // Con el ratón, el sitio viene contado en la lista; con el teclado, en la fila.
+                let from: &gtk::Widget = if at.is_some() { state.list.upcast_ref() } else { row.upcast_ref() };
+                let point = from.compute_point(&root, &gtk::graphene::Point::new(x as f32, y as f32));
+                point.is_some_and(|p| run(&id, f64::from(p.x()), f64::from(p.y())))
+            }
+        );
+        let list = &self.state.list;
+        let click = gtk::GestureClick::builder().button(gtk::gdk::BUTTON_SECONDARY).build();
+        click.connect_pressed(glib::clone!(
+            #[strong]
+            open,
+            #[weak]
+            list,
+            move |click, _, x, y| {
+                if open(list.row_at_y(y as i32), Some((x, y))) {
+                    click.set_state(gtk::EventSequenceState::Claimed);
+                }
+            }
+        ));
+        list.add_controller(click);
+        let press = gtk::GestureLongPress::builder().touch_only(true).build();
+        press.connect_pressed(glib::clone!(
+            #[strong]
+            open,
+            #[weak]
+            list,
+            move |press, x, y| {
+                if open(list.row_at_y(y as i32), Some((x, y))) {
+                    press.set_state(gtk::EventSequenceState::Claimed);
+                }
+            }
+        ));
+        list.add_controller(press);
+        let keys = gtk::EventControllerKey::new();
+        keys.connect_key_pressed(glib::clone!(
+            #[weak]
+            list,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, state| {
+                let menu = key == gtk::gdk::Key::Menu || key == gtk::gdk::Key::F10 && state.contains(gtk::gdk::ModifierType::SHIFT_MASK);
+                let row = list.focus_child().and_downcast::<gtk::ListBoxRow>().filter(|_| menu);
+                if open(row, None) { glib::Propagation::Stop } else { glib::Propagation::Proceed }
+            }
+        ));
+        list.add_controller(keys);
     }
 }
 
