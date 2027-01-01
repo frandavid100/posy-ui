@@ -335,6 +335,28 @@ sidebar.set_search(&search.root);
   guardado («1290»), también con `lookIn: formulas`. Cambiaría celdas que no se han listado. Hay que
   buscar en el texto que se edita y escribir solo en las celdas de la lista, en un paso que se deshaga.
 
+### Asistente
+
+Una conversación en una tercera pestaña. Propuesta pendiente de aprobar: las apps aún no la llevan.
+
+```rust
+let chat = Assistant::new(&[&t!("Selection"), &t!("Document")]);
+chat.set_notice(&t!("What you send goes to {service}."));
+chat.connect_act(|act| match act {
+    Act::Send(said, scope) => …, // chat.say(&said), chat.start() y posy_ai::start
+    Act::Accept(id) => …,        // aplicarlo en un paso que se deshaga, y chat.decide(&id, …)
+    …
+});
+sidebar.set_assistant(Some(chat.root.upcast_ref())); // solo con un servicio elegido
+```
+
+- Sin `set_assistant`, o con `None`, el panel es el de siempre: dos pestañas y nada sobre la IA.
+- La pieza no se conecta. Lo que llega se le da con `append`, y acaba con `finish` o con `fail`.
+- `propose` enseña un cambio con Aceptar y Descartar. No toca el documento: eso lo hace la app.
+- Entiende el Markdown habitual de las respuestas. No carga imágenes ni pone enlaces: el texto de un
+  documento podría usarlos para sacar datos fuera.
+- Maqueta: `APP=stem ESCENA=cambio cargo run --example assistant`.
+
 ## Atajos de teclado
 
 ```rust
@@ -409,6 +431,28 @@ if let Some(updates) = &updates {
 - La app se cierra con `app.quit`, que tiene que preguntar por los cambios sin guardar.
 - `Info.plist` lleva `SUFeedURL` y `SUPublicEDKey`, y un `CFBundleVersion` que crece en cada versión.
 - `.github/mac/package.py` monta la app de ejemplo: qué parte de Sparkle hace falta y en qué orden se firma.
+
+## Conexión del asistente: `posy-ai`
+
+En `ai/`, sin interfaz ni GTK, para que sirva también a una app que no use esta biblioteca.
+
+```rust
+let account = Account::new(Service::Mistral).model("…").key(posy_ai::keys::load(APP_ID, Service::Mistral)?…);
+let running = posy_ai::start(account, request, move |event| …); // desde otro hilo
+```
+
+- Anthropic, Google, Mistral, OpenAI, Ollama en el propio equipo, u otra dirección compatible con OpenAI.
+- `running.cancel()`, o soltarlo, corta la conexión al momento y no llega nada más.
+- La clave va al llavero del sistema (Secret Service, Llaveros o el Administrador de credenciales), nunca
+  a los ajustes. Sin llavero no se guarda: se avisa. No sale en `Debug` ni se envía sin cifrar fuera del equipo.
+- `Error` dice qué ha pasado (clave, saldo, sin conexión, texto demasiado largo…); la app pone el texto.
+- Las respuestas del asistente se devuelven tal cual (`Message::Assistant`): llevan firmas que el
+  servicio comprueba.
+- En Flatpak hace falta red. Probado con GNOME 51 (`.github/flatpak-red/`): una app sin `--share=network`
+  puede pedírselo a otra que sí lo tenga, con `--talk-name` de esa otra y nada más; D-Bus la abre sola y
+  la respuesta llega poco a poco por un socket. También funciona que el usuario dé el permiso con
+  `flatpak override`. Una app no puede darse red a sí misma. Cuál se usa está por decidir.
+- Las pruebas usan un servidor simulado. `ai/tests/keyring.sh` prueba el llavero sin tocar el del usuario.
 
 ## Traducción
 
