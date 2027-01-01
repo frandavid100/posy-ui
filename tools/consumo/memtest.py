@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the memory used by Leaf, LibreOffice Writer, OnlyOffice and WordCraft with the same documents. See README.md.
+"""Compares the memory used by Leaf, Stem or Petal, LibreOffice, OnlyOffice and the Craft apps with the same documents. See README.md.
 Works on copies, with empty profiles, inside one temporary folder that it deletes at the end. Sends nothing anywhere."""
 import argparse, ctypes, ctypes.util, glob, html, json, os, re, shutil, signal, statistics, subprocess, sys, tempfile, time, zipfile
 HERE=os.path.dirname(os.path.abspath(__file__)); HOME=os.path.expanduser("~"); UID=os.getuid(); LO="org.libreoffice.LibreOffice"
@@ -7,13 +7,13 @@ HERE=os.path.dirname(os.path.abspath(__file__)); HOME=os.path.expanduser("~"); U
 OO=("OnlyOffice","onlyoffice-desktopeditors","org.onlyoffice.desktopeditors",[])
 KINDS=[((".docx",".odt",".doc",".rtf"),[("Leaf","leaf","io.github.frandavid100.leaf",[]),("Writer","soffice",LO,["--writer"]),OO,("WordCraft","wordcraft","ai.storyteller.wordcraft",[])]),
  ((".xlsx",".ods",".xls",".csv"),[("Stem","stem","io.github.frandavid100.stem",[]),("Calc","soffice",LO,["--calc"]),OO,("GridCraft","gridcraft","ai.storyteller.gridcraft",[])]),
- ((".pptx",".odp",".ppt"),[("Petal","petal","io.github.frandavid100.petal",[]),("Impress","soffice",LO,["--impress"]),OO,("DeckCraft","deckcraft","ai.storyteller.deckcraft",[])])]
-EXPECTED={"Leaf":"0.1.0-beta.2"}     # the version this package was prepared for
+ ((".pptx",),[("Petal","petal","io.github.frandavid100.petal",[]),("Impress","soffice",LO,["--impress"]),OO,("DeckCraft","deckcraft","ai.storyteller.deckcraft",[])])]
+EXPECTED={"Leaf":"0.1.0-beta.2","Stem":"0.1.0-alpha.9","Petal":"0.1.0-beta.1"}     # the version this package was prepared for
 BUSY={"leaf","stem","petal","soffice.bin","DesktopEditors","wordcraft","gridcraft","deckcraft"}
 HELPERS={"bwrap","flatpak","xdg-dbus-proxy","flatpak-bwrap","sh","dbus-launch","dbus-daemon"}
-T={"en":dict(other="You have {} {}, and this test was prepared for {}. If yours is older, update it first.",close="Close {} first, then run this again.",miss="{} was not found. Install it, or say where it is with --path NAME=PATH.",plan="Documents: {}. Rounds: {}. Time: about {} minutes. Windows will open and close by themselves; please don't use the computer meanwhile.",warm="Opening each app once before measuring…",doc="Document",own="Your document {}",card="graphics card",note="Median memory in MiB (Pss of all the app's processes, plus graphics card memory where the driver reports it).",nocard="Your graphics driver doesn't report its memory per app, so it isn't included.",saved="Saved:",nodoc="No documents to measure.",open="After opening",scroll="After going through the whole document",typed="After typing",x11="--work needs an X11 session, because Wayland doesn't let a program press keys in another. Without it, memory is measured after opening."),
-"es":dict(other="Tienes {} {}, y esta prueba se preparó para la {}. Si la tuya es anterior, actualízala antes.",close="Cierra antes {}, y vuelve a lanzar la prueba.",miss="No encuentro {}. Instálalo o indica dónde está con --path NOMBRE=RUTA.",plan="Documentos: {}. Rondas: {}. Tiempo: unos {} minutos. Se abrirán y cerrarán ventanas solas; mientras tanto, no uses el ordenador.",warm="Abro cada app una vez antes de medir…",doc="Documento",own="Tu documento {}",card="tarjeta gráfica",note="Mediana de la memoria en MiB (Pss de todos los procesos de la app, más la memoria de la tarjeta gráfica si el controlador la da).",nocard="El controlador de tu tarjeta gráfica no dice cuánta memoria usa cada app, así que no está incluida.",saved="Guardado:",nodoc="No hay documentos que medir.",open="Al abrir",scroll="Tras recorrer el documento entero",typed="Tras escribir",x11="--work necesita una sesión X11, porque Wayland no deja que un programa pulse teclas en otro. Sin esa opción se mide la memoria al abrir."),
-"de":dict(other="Du hast {} {}; dieser Test wurde für {} vorbereitet. Falls deine Version älter ist, aktualisiere sie zuerst.",close="Schließe zuerst {} und starte den Test dann erneut.",miss="{} wurde nicht gefunden. Installiere es oder gib den Pfad mit --path NAME=PFAD an.",plan="Dokumente: {}. Durchgänge: {}. Dauer: etwa {} Minuten. Fenster öffnen und schließen sich von selbst; bitte benutze den Computer so lange nicht.",warm="Jede App wird vor dem Messen einmal geöffnet…",doc="Dokument",own="Dein Dokument {}",card="Grafikkarte",note="Median des Speichers in MiB (Pss aller Prozesse der App, plus Speicher der Grafikkarte, falls der Treiber ihn meldet).",nocard="Dein Grafiktreiber meldet den Speicher nicht pro App, daher ist er nicht enthalten.",saved="Gespeichert:",nodoc="Keine Dokumente zum Messen.",open="Nach dem Öffnen",scroll="Nach dem Durchblättern des ganzen Dokuments",typed="Nach dem Tippen",x11="--work braucht eine X11-Sitzung, weil Wayland keinem Programm erlaubt, in einem anderen Tasten zu drücken. Ohne die Option wird nach dem Öffnen gemessen.")}
+T={"en":dict(other="You have {} {}, and this test was prepared for {}. If yours is older, update it first.",close="Close {} first, then run this again.",miss="{} was not found. Install it, or say where it is with --path NAME=PATH.",plan="Documents: {}. Rounds: {}. Time: about {} minutes. Windows will open and close by themselves; please don't use the computer meanwhile.",warm="Opening each app once before measuring…",doc="Document",own="Your document {}",card="graphics card",note="Median memory in MiB (Pss of all the app's processes, plus graphics card memory where the driver reports it).",nocard="Your graphics driver doesn't report its memory per app, so it isn't included.",saved="Saved:",nodoc="No documents to measure.",open="After opening",scroll="After going through it all",typed="After typing",edit="After changing a cell",present="During the slide show",x11="--work needs an X11 session, because Wayland doesn't let a program press keys in another. Without it, memory is measured after opening."),
+"es":dict(other="Tienes {} {}, y esta prueba se preparó para la {}. Si la tuya es anterior, actualízala antes.",close="Cierra antes {}, y vuelve a lanzar la prueba.",miss="No encuentro {}. Instálalo o indica dónde está con --path NOMBRE=RUTA.",plan="Documentos: {}. Rondas: {}. Tiempo: unos {} minutos. Se abrirán y cerrarán ventanas solas; mientras tanto, no uses el ordenador.",warm="Abro cada app una vez antes de medir…",doc="Documento",own="Tu documento {}",card="tarjeta gráfica",note="Mediana de la memoria en MiB (Pss de todos los procesos de la app, más la memoria de la tarjeta gráfica si el controlador la da).",nocard="El controlador de tu tarjeta gráfica no dice cuánta memoria usa cada app, así que no está incluida.",saved="Guardado:",nodoc="No hay documentos que medir.",open="Al abrir",scroll="Tras recorrerlo entero",typed="Tras escribir",edit="Tras cambiar una celda",present="Al presentar",x11="--work necesita una sesión X11, porque Wayland no deja que un programa pulse teclas en otro. Sin esa opción se mide la memoria al abrir."),
+"de":dict(other="Du hast {} {}; dieser Test wurde für {} vorbereitet. Falls deine Version älter ist, aktualisiere sie zuerst.",close="Schließe zuerst {} und starte den Test dann erneut.",miss="{} wurde nicht gefunden. Installiere es oder gib den Pfad mit --path NAME=PFAD an.",plan="Dokumente: {}. Durchgänge: {}. Dauer: etwa {} Minuten. Fenster öffnen und schließen sich von selbst; bitte benutze den Computer so lange nicht.",warm="Jede App wird vor dem Messen einmal geöffnet…",doc="Dokument",own="Dein Dokument {}",card="Grafikkarte",note="Median des Speichers in MiB (Pss aller Prozesse der App, plus Speicher der Grafikkarte, falls der Treiber ihn meldet).",nocard="Dein Grafiktreiber meldet den Speicher nicht pro App, daher ist er nicht enthalten.",saved="Gespeichert:",nodoc="Keine Dokumente zum Messen.",open="Nach dem Öffnen",scroll="Nach dem Durchblättern",typed="Nach dem Tippen",edit="Nach dem Ändern einer Zelle",present="Während der Präsentation",x11="--work braucht eine X11-Sitzung, weil Wayland keinem Programm erlaubt, in einem anderen Tasten zu drücken. Ohne die Option wird nach dem Öffnen gemessen.")}
 def read(p):
     try: return open(p,errors="replace").read()
     except OSError: return ""
@@ -65,11 +65,30 @@ class Keys:
         s.x=ctypes.CDLL(ctypes.util.find_library("X11")); s.t=ctypes.CDLL(ctypes.util.find_library("Xtst"))
         s.x.XOpenDisplay.restype=ctypes.c_void_p; s.x.XStringToKeysym.restype=ctypes.c_ulong; s.d=ctypes.c_void_p(s.x.XOpenDisplay(None))
         if not s.d: raise OSError
-    def press(s,name,times=1,wait=0.03):
-        c=s.x.XKeysymToKeycode(s.d,ctypes.c_ulong(s.x.XStringToKeysym(name.encode())))
+    def press(s,names,times=1,wait=0.03):
+        c=[s.x.XKeysymToKeycode(s.d,ctypes.c_ulong(s.x.XStringToKeysym(n.encode()))) for n in names.split("+")]
         for _ in range(times):
-            for down in (1,0): s.t.XTestFakeKeyEvent(s.d,c,down,ctypes.c_ulong(0))
+            for k,down in [(k,1) for k in c]+[(k,0) for k in c[::-1]]: s.t.XTestFakeKeyEvent(s.d,k,down,ctypes.c_ulong(0))
             s.x.XFlush(s.d); time.sleep(wait)
+def work(keys,app,doc,n,say):
+    """Goes through the document and edits it with the keyboard, the same in every app. say(phase) measures."""
+    ext=os.path.splitext(doc)[1].lower()
+    if ext in KINDS[0][0]:
+        keys.press("Next",min(2000,(n or 100)*4)); say("scroll")
+        for _ in range(20): keys.press("a",9,.05); keys.press("space",1,.05)
+        say("typed")
+    elif ext in KINDS[1][0]:
+        keys.press("Next",min(1000,(n or 9000)//25+3)); say("scroll")
+        keys.press("Control_L+Home",1,.5); keys.press("Right",1,.5)     # B1, which every other cell depends on in 05-chained-formulas
+        for k in ("2","0","0","0","Return"): keys.press(k,1,.1)
+        say("edit")
+    else:
+        if app=="OnlyOffice": keys.press("Escape",1,1)     # its warning about links to other files
+        keys.press("Next",n or 20,.2); say("scroll")
+        keys.press("Tab",1,.5); keys.press("F2",1,.5)     # the title of the last slide
+        for _ in range(6): keys.press("a",9,.05); keys.press("space",1,.05)
+        say("typed"); keys.press("Escape",2,.5); keys.press("Control_L+F5" if app=="OnlyOffice" else "F5",1,4)
+        keys.press("Next",max(1,min(15,(n or 10)-2)),.7); say("present",15); keys.press("Escape",1,1)
 XCU='<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry">'+''.join(f'<item oor:path="/org.openoffice.{p}"><prop oor:name="{n}" oor:op="fuse"><value>{v}</value></prop></item>' for p,n,v in (("Office.Common/Misc","FirstRun","false"),("Office.Common/Misc","ShowTipOfTheDay","false"),("Setup/Product","ooSetupLastVersion","99.9")))+'</oor:items>'
 class App:
     def __init__(s,name,command,ident,given,args=()):
@@ -92,7 +111,7 @@ class App:
     def start(s,doc,home,base):
         env=dict(os.environ,HOME=home,FLATPAK_USER_DIR=os.environ.get("FLATPAK_USER_DIR",HOME+"/.local/share/flatpak"))
         for k in ("XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","XDG_STATE_HOME"): env.pop(k,None)
-        extra=["--norestore","--nologo",f"-env:UserInstallation=file://{home}/office"]+s.args if s.office else []
+        extra=["--norestore","--nologo",f"-env:UserInstallation=file://{home}/office"]+s.args+(["--infilter=Text - txt - csv (StarCalc):44,34,76,1"] if doc.endswith(".csv") else []) if s.office else []
         c=(["flatpak","run",f"--filesystem={base}",s.ident] if s.ident else s.cmd)+(extra or s.args)+[doc]
         return subprocess.Popen(c,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
 def stop(get):
@@ -101,13 +120,21 @@ def stop(get):
             try: os.kill(p,sg)
             except OSError: pass
         for _ in range(20):
-            if not get(): return
+            if not get(): time.sleep(1); return     # time for the session bus to notice, or the next start may fail
             time.sleep(.2)
 def pages(f):
-    try: return int(re.search(r"<Pages>(\d+)",zipfile.ZipFile(f).read("docProps/app.xml").decode())[1])
-    except Exception:
-        try: return int(re.search(r'page-count="(\d+)"',zipfile.ZipFile(f).read("meta.xml").decode())[1])
-        except Exception: return None
+    """Pages, slides, or rows of the first sheet."""
+    e=os.path.splitext(f)[1].lower()
+    try:
+        if e==".csv": return sum(1 for _ in open(f,"rb"))
+        z=zipfile.ZipFile(f); rd=lambda n:z.read(n).decode()
+        if e==".xlsx": return int(re.search(r'<dimension ref="[^"]*?(\d+)"',rd("xl/worksheets/sheet1.xml"))[1])
+        if e==".ods": return sum(min(int((re.search(r'rows-repeated="(\d+)"',r) or [0,1])[1]),1000) for r in re.findall(r"<table:table-row[^>]*>",rd("content.xml").split("</table:table>")[0]))
+        if e==".odp": return len(re.findall(r"<draw:page ",rd("content.xml")))
+        if e==".pptx": return sum(bool(re.fullmatch(r"ppt/slides/slide\d+\.xml",n)) for n in z.namelist())
+        if e==".odt": return int(re.search(r'page-count="(\d+)"',rd("meta.xml"))[1])
+        return int(re.search(r"<Pages>(\d+)",rd("docProps/app.xml"))[1])
+    except Exception: return None
 def measure(app,doc,home,base,keys,n):
     run=tempfile.mkdtemp(dir=base); h=os.path.join(run,"home"); shutil.copytree(home,h,symlinks=True)
     d=shutil.copy(doc,os.path.join(run,"document"+os.path.splitext(doc)[1])); P=app.start(d,h,base); get=lambda:processes(P.pid,app.ident); r={}
@@ -115,9 +142,8 @@ def measure(app,doc,home,base,keys,n):
         settle(get); r["open"]=memory(get())
         if not r["open"]["pss"]: raise RuntimeError("—")     # it closed by itself
         if keys:
-            keys.press("Next",min(2000,(n or 100)*4)); settle(get); r["scroll"]=memory(get())
-            for _ in range(20): keys.press("a",9,.05); keys.press("space",1,.05)
-            settle(get); r["typed"]=memory(get())
+            def say(ph,most=90): settle(get,5,most); r[ph]=memory(get())
+            work(keys,app.name,doc,n,say)
     finally:
         stop(get)
         try: P.wait(5)
@@ -163,6 +189,7 @@ def main():
         for r in range(o.rounds):
             for f,d in zip(files,res):
                 for x in apps[r%len(apps):]+apps[:r%len(apps)]:
+                    if x.name=="OnlyOffice" and f.endswith(".csv"): continue     # it asks how to open it and waits
                     try: m=measure(x,f,prof[x],base,keys,d["pages"])
                     except Exception as e: print(f"  {x.name}: {e}"); continue
                     d["runs"][x.name].append(m)
@@ -172,7 +199,7 @@ def main():
         v=[m[ph]["pss"]+m[ph]["card"] for m in d["runs"][x.name] if ph in m and m[ph]["pss"]]; return statistics.median(v) if v else None
     allm=[m["open"] for d in res for x in apps for m in d["runs"][x.name]]; hidden=any(m["uses_card"] and not m["card_reported"] for m in allm)
     text=[];body=""
-    for ph in ("open","scroll","typed") if o.work else ("open",):
+    for ph in [p for p in ("open","scroll","edit","typed","present") if any(p in m for d in res for v in d["runs"].values() for m in v)]:
         rows=[(d["name"],[med(d,x,ph) for x in apps]) for d in res]; w=max(len(r[0]) for r in rows+[(t["doc"],)]); top=max([v for _,r in rows for v in r if v] or [1])
         text+=["",t[ph],f"{t['doc']:<{w}}"+"".join(f"{x.name:>12}" for x in apps)]; body+=f"<h2>{t[ph]}</h2><table><tr><th>{t['doc']}"+"".join(f"<th>{x.name}" for x in apps)+"<th></tr>"
         for n,r in rows:
