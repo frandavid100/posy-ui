@@ -29,27 +29,27 @@
  },
  "petal": {
   "mejor": {
-   "memoria": "0.1.0-beta.2",
+   "memoria": "0.1.0-beta.4",
    "velocidad": "0.1.0-beta.2"
   },
   "variacion": {
-   "memoria": 3.3,
-   "abrir_app": 19.9,
-   "abrir_archivo": 8.4,
-   "escribir": 5.0,
-   "velocidad": 9.2,
+   "memoria": 1,
+   "abrir_app": 18.9,
+   "abrir_archivo": 9.9,
+   "escribir": 17.1,
+   "velocidad": 10.0,
    "documentos": {
     "01-blank.pptx": 2,
-    "02-class-talk.pptx": 2.1,
-    "03-text-100-slides.pptx": 2.0,
-    "04-photos.pptx": 20.0,
-    "05-charts-and-tables.pptx": 2.4,
-    "06-shapes.pptx": 4.0,
-    "07-animations.pptx": 3.2,
-    "08-template.pptx": 3.4,
-    "09-speaker-notes.pptx": 3.4,
-    "10-languages.pptx": 16.3,
-    "11-powerpoint-talk.pptx": 9.9
+    "02-class-talk.pptx": 2.0,
+    "03-text-100-slides.pptx": 2,
+    "04-photos.pptx": 2,
+    "05-charts-and-tables.pptx": 2,
+    "06-shapes.pptx": 2,
+    "07-animations.pptx": 2,
+    "08-template.pptx": 2.7,
+    "09-speaker-notes.pptx": 2,
+    "10-languages.pptx": 2,
+    "11-powerpoint-talk.pptx": 2
    }
   }
  },
