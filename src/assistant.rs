@@ -79,7 +79,8 @@ struct State {
 
 impl Assistant {
     /// `scopes` es lo que se puede enviar, ya traducido: «Selección» y «Documento».
-    /// Cortos: comparten línea con el botón de conversación nueva, en 240 píxeles.
+    /// Cortos: comparten línea con el botón de conversación nueva, en 240 píxeles. Sin ninguno, la app
+    /// pone lo que va encima: el asistente habla siempre de lo mismo.
     pub fn new(scopes: &[&str]) -> Self {
         style::install();
         let name = |widget: &gtk::Widget, name: &str| widget.update_property(&[gtk::accessible::Property::Label(name)]);
@@ -93,6 +94,7 @@ impl Assistant {
         let choices = gtk::Box::builder().spacing(6).css_classes(["posy-choices"]).build();
         choices.append(&scope);
         choices.append(&fresh);
+        choices.set_visible(!scopes.is_empty());
 
         let empty = style::empty("", "");
         let ideas = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-ideas"]).build();
@@ -103,34 +105,7 @@ impl Assistant {
         page.append(&talk);
         let scroll = gtk::ScrolledWindow::builder().child(&page).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
 
-        let view = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).accepts_tab(false).left_margin(10).right_margin(4).top_margin(9).bottom_margin(9).build();
-        let writing = gtk::ScrolledWindow::builder()
-            .child(&view)
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            // Con la barra a la vista, una sola línea ocuparía el alto de la barra.
-            .vscrollbar_policy(gtk::PolicyType::External)
-            .propagate_natural_height(true)
-            .max_content_height(140)
-            .hexpand(true)
-            .build();
-        let hint = gtk::Label::builder()
-            .xalign(0.0)
-            .ellipsize(gtk::pango::EllipsizeMode::End)
-            .margin_start(10)
-            .margin_top(9)
-            .valign(gtk::Align::Start)
-            .can_target(false)
-            .css_classes(["dim-label"])
-            .build();
-        let over = gtk::Overlay::builder().child(&writing).build();
-        over.add_overlay(&hint);
-        let send = gtk::Button::builder().valign(gtk::Align::End).css_classes(["circular"]).build();
-        let field = gtk::Box::builder().css_classes(["posy-field"]).build();
-        field.append(&over);
-        field.append(&send);
-        field.set_hexpand(true);
-        let write = gtk::Box::builder().css_classes(["posy-write"]).build();
-        write.append(&field);
+        let Writer { root: write, view, hint, send } = Writer::new();
 
         let root = column(0);
         root.append(&choices);
@@ -170,8 +145,7 @@ impl Assistant {
 
     /// Lo que se ve en el campo vacío, como «Pide un cambio o pregunta».
     pub fn set_hint(&self, hint: &str) {
-        self.state.hint.set_label(hint);
-        self.state.view.update_property(&[gtk::accessible::Property::Label(hint)]);
+        show_hint(&self.state.view, &self.state.hint, hint);
     }
 
     /// Lo que más se pide, a un toque. Solo se ve antes de empezar.
@@ -289,7 +263,7 @@ impl Assistant {
         card.append(&go);
         // Una debajo de otra: en el ancho del panel no caben en fila en todos los idiomas.
         let line = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-options"]).build();
-        for (name, class, act) in [(text("Accept"), "suggested", Act::Accept(proposal.id.clone())), (text("Discard"), "plain", Act::Discard(proposal.id.clone()))] {
+        for (name, class, act) in [(text("Accept"), "suggested", Act::Accept(proposal.id.clone())), (text("Reject"), "plain", Act::Discard(proposal.id.clone()))] {
             let button = gtk::Button::builder().child(&words(name, &[])).css_classes(["flat", class]).build();
             state.on_click(&button, act);
             line.append(&button);
@@ -315,7 +289,7 @@ impl Assistant {
         if let Some(decision) = decision {
             let (icon, name) = match decision {
                 Decision::Accepted => ("object-select-symbolic", text("Accepted")),
-                Decision::Discarded => ("edit-undo-symbolic", text("Discarded")),
+                Decision::Discarded => ("edit-undo-symbolic", text("Rejected")),
                 Decision::Outdated => ("dialog-warning-symbolic", text("The document has changed")),
             };
             let done = gtk::Box::builder().spacing(6).css_classes(["posy-decided", "dim-label"]).build();
@@ -349,26 +323,18 @@ impl State {
             self,
             move |_| state.sync()
         ));
-        let keys = gtk::EventControllerKey::new();
-        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-        keys.connect_key_pressed(glib::clone!(
-            #[weak(rename_to = state)]
-            self,
-            #[upgrade_or]
-            glib::Propagation::Proceed,
-            move |keys, key, _, held| {
-                let enter = matches!(key, gdk::Key::Return | gdk::Key::KP_Enter) && !held.contains(gdk::ModifierType::SHIFT_MASK);
-                // Con un método de entrada, como el del japonés, Intro elige la palabra.
-                if !enter || keys.current_event().is_some_and(|event| state.view.im_context_filter_keypress(&event)) {
-                    return glib::Propagation::Proceed;
+        on_enter(
+            &self.view,
+            glib::clone!(
+                #[weak(rename_to = state)]
+                self,
+                move || {
+                    if state.reply.borrow().is_none() {
+                        state.press();
+                    }
                 }
-                if state.reply.borrow().is_none() {
-                    state.press();
-                }
-                glib::Propagation::Stop
-            }
-        ));
-        self.view.add_controller(keys);
+            ),
+        );
         // Al llegar texto, el final se aleja antes de que se pueda seguir. Solo deja de seguirlo quien sube.
         let end = self.scroll.vadjustment();
         let last = Cell::new(0.0);
@@ -408,8 +374,7 @@ impl State {
     }
 
     fn written(&self) -> String {
-        let buffer = self.view.buffer();
-        buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).trim().into()
+        written(&self.view)
     }
 
     /// Enviar, o parar si está llegando una respuesta.
@@ -502,6 +467,136 @@ impl State {
         }
         self.sync();
     }
+}
+
+/// Un campo para escribir fuera de la conversación, con el mismo aspecto: el que la empieza.
+pub struct Composer {
+    pub root: gtk::Box,
+    view: gtk::TextView,
+    hint: gtk::Label,
+}
+
+impl Composer {
+    /// `send` recibe lo escrito, y el campo se vacía.
+    pub fn new(send: impl Fn(String) + 'static) -> Self {
+        style::install();
+        let Writer { root, view, hint, send: button } = Writer::new();
+        button.set_icon_name("go-up-symbolic");
+        button.set_tooltip_text(Some(text("Send")));
+        button.update_property(&[gtk::accessible::Property::Label(text("Send"))]);
+        button.set_sensitive(false);
+        view.buffer().connect_changed(glib::clone!(
+            #[weak]
+            view,
+            #[weak]
+            hint,
+            #[weak]
+            button,
+            move |buffer| {
+                hint.set_visible(buffer.start_iter() == buffer.end_iter());
+                let some = !written(&view).is_empty();
+                button.set_sensitive(some);
+                button.set_css_classes(if some { &["circular", "suggested-action"] } else { &["circular"] });
+            }
+        ));
+        let press = Rc::new(glib::clone!(
+            #[weak]
+            view,
+            move || {
+                let said = written(&view);
+                if !said.is_empty() {
+                    view.buffer().set_text("");
+                    send(said);
+                }
+            }
+        ));
+        let enter = press.clone();
+        on_enter(&view, move || enter());
+        button.connect_clicked(move |_| press());
+        Self { root, view, hint }
+    }
+
+    /// Lo que se ve en el campo vacío.
+    pub fn set_hint(&self, hint: &str) {
+        show_hint(&self.view, &self.hint, hint);
+    }
+
+    pub fn focus(&self) {
+        self.view.grab_focus();
+    }
+}
+
+struct Writer {
+    root: gtk::Box,
+    view: gtk::TextView,
+    hint: gtk::Label,
+    send: gtk::Button,
+}
+
+impl Writer {
+    fn new() -> Self {
+        let view = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).accepts_tab(false).left_margin(10).right_margin(4).top_margin(9).bottom_margin(9).build();
+        let writing = gtk::ScrolledWindow::builder()
+            .child(&view)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            // Con la barra a la vista, una sola línea ocuparía el alto de la barra.
+            .vscrollbar_policy(gtk::PolicyType::External)
+            .propagate_natural_height(true)
+            .max_content_height(140)
+            .hexpand(true)
+            .build();
+        let hint = gtk::Label::builder()
+            .xalign(0.0)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .margin_start(10)
+            .margin_top(9)
+            .valign(gtk::Align::Start)
+            .can_target(false)
+            .css_classes(["dim-label"])
+            .build();
+        let over = gtk::Overlay::builder().child(&writing).build();
+        over.add_overlay(&hint);
+        let send = gtk::Button::builder().valign(gtk::Align::End).css_classes(["circular"]).build();
+        let field = gtk::Box::builder().css_classes(["posy-field"]).build();
+        field.append(&over);
+        field.append(&send);
+        field.set_hexpand(true);
+        let root = gtk::Box::builder().css_classes(["posy-write"]).build();
+        root.append(&field);
+        Self { root, view, hint, send }
+    }
+}
+
+fn show_hint(view: &gtk::TextView, label: &gtk::Label, hint: &str) {
+    label.set_label(hint);
+    view.update_property(&[gtk::accessible::Property::Label(hint)]);
+}
+
+fn written(view: &gtk::TextView) -> String {
+    let buffer = view.buffer();
+    buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).trim().into()
+}
+
+/// Intro envía; con Mayús, otra línea.
+fn on_enter(view: &gtk::TextView, run: impl Fn() + 'static) {
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(glib::clone!(
+        #[weak]
+        view,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |keys, key, _, held| {
+            let enter = matches!(key, gdk::Key::Return | gdk::Key::KP_Enter) && !held.contains(gdk::ModifierType::SHIFT_MASK);
+            // Con un método de entrada, como el del japonés, Intro elige la palabra.
+            if !enter || keys.current_event().is_some_and(|event| view.im_context_filter_keypress(&event)) {
+                return glib::Propagation::Proceed;
+            }
+            run();
+            glib::Propagation::Stop
+        }
+    ));
+    view.add_controller(keys);
 }
 
 fn words(value: &str, classes: &[&str]) -> gtk::Label {

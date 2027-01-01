@@ -345,8 +345,11 @@ msgstr "Aceptar"
 msgid "Accepted"
 msgstr "Aceptado"
 
-msgid "Discarded"
-msgstr "Descartado"
+msgid "Reject"
+msgstr "Rechazar"
+
+msgid "Rejected"
+msgstr "Rechazado"
 
 msgid "The document has changed"
 msgstr "El documento ha cambiado"

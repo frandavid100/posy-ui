@@ -6,7 +6,7 @@ use common::{button, find, settle};
 use gtk::prelude::*;
 use posy_ui::{
     Sidebar, View,
-    assistant::{Act, Assistant, Decision, Proposal},
+    assistant::{Act, Assistant, Composer, Decision, Proposal},
 };
 
 /// Todo lo que se lee, en orden.
@@ -124,7 +124,7 @@ fn assistant() {
     button(&chat.root, "Accept").unwrap().emit_clicked();
     chat.decide("a", Some(Decision::Accepted));
     settle();
-    let discard = option(&chat.root, "Discard");
+    let discard = option(&chat.root, "Reject");
     discard.grab_focus();
     discard.emit_clicked();
     chat.decide("b", Some(Decision::Outdated));
@@ -152,4 +152,28 @@ fn assistant() {
     settle();
     assert_ne!(sidebar.view(), View::Assistant);
     assert!(!chat.root.is_mapped());
+
+    // El campo suelto envía lo mismo que el de la conversación, y sin nada escrito no envía.
+    let sent = Rc::new(RefCell::new(vec![]));
+    let field = Composer::new({
+        let sent = sent.clone();
+        move |said| sent.borrow_mut().push(said)
+    });
+    field.set_hint("Ask");
+    adw::prelude::AdwWindowExt::set_content(&window, Some(&field.root));
+    settle();
+    let send = tip(&field.root, "Send").unwrap();
+    assert!(!send.is_sensitive() && read(&field.root).contains("Ask"));
+    let view = find(field.root.upcast_ref(), &|w| w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>().unwrap();
+    view.buffer().set_text("  Shorter ");
+    assert!(send.is_sensitive() && !read(&field.root).contains("Ask"));
+    send.emit_clicked();
+    assert_eq!(*sent.borrow(), ["Shorter"]);
+    assert!(!send.is_sensitive());
+
+    // Sin nada que elegir, la fila de arriba no está.
+    let chat = Assistant::new(&[]);
+    adw::prelude::AdwWindowExt::set_content(&window, Some(&chat.root));
+    settle();
+    assert!(tip(&chat.root, "New Conversation").is_none());
 }
