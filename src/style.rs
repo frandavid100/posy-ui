@@ -133,3 +133,8 @@ pub(crate) fn set_empty(root: &gtk::Box, title: &str, hint: &str) {
         }
     }
 }
+
+/// El texto de un botón tan ancho como el panel. Si no cabe, ocupa otra línea en vez de cortarse.
+pub(crate) fn button_label(text: &str) -> gtk::Label {
+    gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build()
+}

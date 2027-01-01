@@ -56,6 +56,33 @@ fn sidebar() {
     long(&sidebar, &window);
     title(&sidebar);
     pages_name(&sidebar, &root);
+    whole(&sidebar, &root);
+}
+
+/// Los botones tan anchos como el panel se leen enteros, también con el texto grande.
+fn whole(sidebar: &Sidebar, root: &gtk::Widget) {
+    let settings = gtk::Settings::default().unwrap();
+    let before = settings.gtk_xft_dpi();
+    sidebar.review.set_comparison(None);
+    sidebar.review.set_can_compare(true);
+    sidebar.review.set_all(&[("accept", "Restore Every Difference"), ("reject", "Keep All")]);
+    for scale in [1.0, 1.5] {
+        settings.set_gtk_xft_dpi((96.0 * 1024.0 * scale) as i32);
+        for (view, texts) in [(View::Review, ["Compare with an Earlier Version…", "Restore Every Difference"].as_slice()), (View::Start, &["Open Templates Folder"])] {
+            sidebar.show(view);
+            settle();
+            for text in texts {
+                let label = find(button(root, text).unwrap().upcast_ref(), &|w| w.is::<gtk::Label>()).and_downcast::<gtk::Label>().unwrap();
+                assert!(!label.layout().is_ellipsized() && label.layout().pixel_size().0 <= label.width(), "{text}, {scale}");
+            }
+            // Con dos líneas, la barra de abajo crece: las pestañas no se salen del panel.
+            let last = if view == View::Start { button(root, texts[0]).unwrap() } else { tip(root, "Review") };
+            let place = last.compute_bounds(root).unwrap();
+            assert!(place.y() + place.height() + 6.0 <= root.height() as f32, "{view:?}, {scale}");
+        }
+    }
+    settings.set_gtk_xft_dpi(before);
+    sidebar.review.set_all(&[]);
 }
 
 /// Cambiar el nombre de las miniaturas no cambia de vista, ni en ellas ni en Estructura.
