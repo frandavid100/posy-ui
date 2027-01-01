@@ -317,6 +317,14 @@ sidebar.set_starting(true); // al abrir una pestaña; false al empezar a escribi
 `outline.set_kinds` pone el filtro, `outline.set` las filas con su nivel, y `connect_activated` dice a
 cuál hay que ir. `outline.select` marca dónde está el usuario.
 
+```rust
+outline.connect_menu(|id| is_name(id), move |id, x, y| open_menu(id, x, y)); // qué filas tienen menú, y abrirlo
+```
+
+Esas filas llevan ⋮ a la derecha. El menú se abre también con el botón derecho, la pulsación larga y la tecla Menú.
+Tiene que colgar de `outline.root`, no de la fila, que puede desaparecer con él abierto. Al cerrarlo, el foco
+vuelve a donde estaba.
+
 ### Revisión
 
 `review.set_kinds` y `review.set`, con una tarjeta (`Finding`) por comentario, error o corrección.

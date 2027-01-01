@@ -333,6 +333,9 @@ msgstr "Tus cambios no se están guardando: {e}"
 msgid "The file is no longer in its folder."
 msgstr "El archivo ya no está en su carpeta."
 
+msgid "Actions for “{name}”"
+msgstr "Acciones de «{name}»"
+
 msgid "Assistant"
 msgstr "Asistente"
 
