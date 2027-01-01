@@ -9,7 +9,10 @@
 //!
 //! Crear los menús al abrir la ventana cuesta más que el resto de la barra: `LazyMenu` y
 //! `fill_when_opened` los dejan para la primera vez que se abren.
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gtk::{gdk, gio, glib, prelude::*};
 
@@ -29,9 +32,14 @@ pub struct ElementMenu {
     stack: gtk::Stack,
     home: Page,
     insert: Page,
-    /// Lo que se hace cada vez que se abre, antes de medirlo.
-    prepare: Rc<dyn Fn()>,
+    /// Lo que hace la app cada vez que se abre.
+    opening: Opening,
+    /// Lo que se mira después: qué va en gris y cuánto sitio hay.
+    settle: Run,
 }
+
+type Run = Rc<dyn Fn()>;
+type Opening = Rc<RefCell<Vec<Run>>>;
 
 impl ElementMenu {
     pub fn new(title: &str) -> Self {
@@ -96,7 +104,7 @@ impl ElementMenu {
             }
         ));
         popover.add_controller(keys);
-        let prepare: Rc<dyn Fn()> = Rc::new(glib::clone!(
+        let settle: Run = Rc::new(glib::clone!(
             #[weak]
             popover,
             #[weak]
@@ -117,8 +125,10 @@ impl ElementMenu {
             }
         ));
         // Después de los avisos de la app, que puede llenar un submenú al abrirse el menú.
-        let ready = prepare.clone();
+        let opening = Opening::default();
+        let (run, ready) = (opening.clone(), settle.clone());
         popover.connect_local("show", true, move |_| {
+            open(&run);
             ready();
             None
         });
@@ -127,7 +137,7 @@ impl ElementMenu {
             stack,
             move |_| stack.set_visible_child_full(HOME, gtk::StackTransitionType::None)
         ));
-        Self { popover, title: title.into(), stack, home, insert, prepare }
+        Self { popover, title: title.into(), stack, home, insert, opening, settle }
     }
 
     pub fn title(&self) -> &str {
@@ -137,6 +147,12 @@ impl ElementMenu {
     /// El botón de la barra que abre este menú hacia arriba.
     pub fn button(&self, icon: &str) -> gtk::MenuButton {
         button(icon, &self.title, &self.popover)
+    }
+
+    /// Llama a `run` cada vez que se abre, para poner al día lo que enseña o llenar un submenú. Sirve
+    /// igual en un `LazyMenu`, también la primera vez; el `connect_show` del menú, puesto al llenarlo, no.
+    pub fn connect_opening(&self, run: impl Fn() + 'static) {
+        self.opening.borrow_mut().push(Rc::new(run));
     }
 
     /// Vuelve a mirar qué submenús van en gris. Al abrir el menú y al cambiar una acción ya se hace
@@ -190,11 +206,22 @@ impl LazyMenu {
     /// `fill` pone en el menú lo mismo que se pondría en uno normal.
     pub fn new(title: &str, fill: impl FnOnce(&ElementMenu) + 'static) -> Self {
         let (popover, name) = (empty(title), title.to_owned());
+        let first: Rc<RefCell<Option<Run>>> = Rc::default();
+        let made = first.clone();
         fill_when_opened(&popover, move |popover| {
             let menu = ElementMenu::inside(popover.clone(), &name);
             fill(&menu);
-            // El aviso de que se abre ya ha salido, sin nadie que lo esperase.
-            (menu.prepare)();
+            // El aviso de que se abre ya ha empezado: los que lo esperan desde ahora no lo oyen esta vez.
+            open(&menu.opening);
+            (menu.settle)();
+            made.replace(Some(menu.settle));
+        });
+        // Los que ya lo esperaban pueden llenar algo después.
+        popover.connect_local("show", true, move |_| {
+            if let Some(settle) = first.take() {
+                settle();
+            }
+            None
         });
         Self { popover, title: title.into() }
     }
@@ -218,12 +245,19 @@ pub fn fill_when_opened<P: IsA<gtk::Popover> + IsA<gtk::Widget>>(popover: &P, fi
     });
 }
 
-/// El menú de `model` en `button`, como `set_menu_model`, pero sin crear sus filas hasta que se abre.
+/// El menú de `model` en `button`, como `set_menu_model`, pero sin crear sus filas hasta que se abre. Si
+/// lleva controles propios (`add_child`), usa `fill_when_opened`: antes de tener el modelo no hay dónde ponerlos.
 pub fn set_lazy_menu_model(button: &gtk::MenuButton, model: &impl IsA<gio::MenuModel>) {
     let (popover, model) = (gtk::PopoverMenu::from_model(gio::MenuModel::NONE), model.clone());
     fill_when_opened(&popover, move |popover| popover.set_menu_model(Some(&model)));
     popover.update_relation(&[gtk::accessible::Relation::LabelledBy(&[button.upcast_ref()])]);
     button.set_popover(Some(&popover));
+}
+
+fn open(opening: &Opening) {
+    // Copia: uno puede añadir otro.
+    let opening = opening.borrow().clone();
+    opening.iter().for_each(|run| run());
 }
 
 fn empty(title: &str) -> gtk::Popover {

@@ -28,11 +28,12 @@ bar.append(&menu.button("stem-table-symbolic"));
   cuando no queda nada utilizable dentro.
 - `callback` hace una orden sin acción y `widget` mete cualquier otro control, como una paleta.
 - Los textos los pone la app, ya traducidos.
-- Un submenú se puede llenar en el `connect_show` del menú. Si cambia con el menú abierto, `refresh`.
+- Lo que cambia cada vez que se abre, como llenar un submenú, va en `menu.connect_opening`. Si cambia con el menú abierto, `refresh`.
 - Escape sale primero del submenú y después del menú.
 - En la barra, mejor sin crear nada hasta que se abre: `LazyMenu::new("Tabla", |menu| …)` con
   `Tool::lazy_menu`, y `menu::set_lazy_menu_model` en vez de `set_menu_model`. En Stem ahorra un 15 %
   del arranque. Lo que la app guarde de `fill` no existe hasta entonces, y debe ir con `weak`.
+  Dentro de `fill`, `connect_opening` y no `connect_show`, que la primera vez ya ha pasado.
 
 ## Accesibilidad
 
