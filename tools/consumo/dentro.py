@@ -33,12 +33,15 @@ def quieta(get,t0,most=90):
         s=t
     return s
 ZONA=np.s_[110:,300:]     # sin la cabecera ni el panel lateral
-def pulsar(k):
-    """Milisegundos desde la tecla hasta que se ve lo escrito: bastantes puntos muy distintos en la página."""
+def pulsar(k,i):
+    """Milisegundos desde la tecla hasta que se ve lo escrito: bastantes puntos muy distintos en la página.
+    GTK dibuja 60 veces por segundo, y el tiempo depende del momento de ese ciclo en que llega la tecla (en Petal, 22 o 32 ms).
+    Por eso cada tecla, la número i, espera antes una parte distinta del ciclo. Son siempre las mismas, repartidas por igual, y no cuentan en el tiempo."""
     fin=time.perf_counter()+2; ult=PANT.copy(); q=time.perf_counter()
     while (t:=time.perf_counter())<fin and t-q<.12:     # que no quede nada por dibujar de la tecla anterior
         if not np.array_equal(PANT,ult): ult=PANT.copy(); q=t
         time.sleep(.005)
+    time.sleep(i*.618034%1/60)
     verde=lambda x:(x[ZONA]>>8&255).astype(np.int16); a=PANT[ZONA].copy(); base=verde(PANT); t=time.perf_counter(); teclas.press(k,1,0)
     while time.perf_counter()-t<3:
         if not np.array_equal(PANT[ZONA],a):
@@ -59,8 +62,8 @@ def velocidad(v,doc,veces=("abrir_app","abrir_archivo")*4,fotos=False):
                 if P["app"]=="petal": teclas.press("Tab",1,.5); teclas.press("F2",1,.5)
                 L=[]
                 for i in range(64):
-                    x=pulsar("123456789"[i%9] if P["app"]=="stem" else "abcdefghij"[i%10])
-                    if P["app"]=="stem": y=pulsar("Return"); x=x and y and x+y     # escribir un número y pasar a la celda siguiente
+                    x=pulsar("123456789"[i%9] if P["app"]=="stem" else "abcdefghij"[i%10],i)
+                    if P["app"]=="stem": y=pulsar("Return",i+.5); x=x and y and x+y     # escribir un número y pasar a la celda siguiente
                     if i>=4: L.append(x)
                 L=sorted(x for x in L if x); n=len(L)//4; r["escribir"].append(sum(L[n:len(L)-n])/len(L[n:len(L)-n]) if len(L)>40 else None)     # media de la mitad central
                 if fotos: time.sleep(1); foto(v,"escribir"); print(v,[round(x) for x in L],flush=True)
