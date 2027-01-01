@@ -17,6 +17,12 @@ fn access() {
     access::name_split(&split, "Deshacer", "Historial");
     assert!(!gtk::test_accessible_has_relation(&body, AccessibleRelation::LabelledBy));
 
+    // Las filas con un número no se le esconden al lector.
+    let role = || adw::SpinRow::with_range(0.0, 9.0, 1.0).accessible_role();
+    assert_ne!(role(), gtk::AccessibleRole::ListItem, "si libadwaita lo arregla, sobra `show_spin_rows`");
+    access::show_spin_rows();
+    assert_eq!(role(), gtk::AccessibleRole::ListItem);
+
     // F6 pasa por las zonas que se pueden usar, en los dos sentidos.
     let zone = || {
         let zone = gtk::Box::new(gtk::Orientation::Horizontal, 0);
