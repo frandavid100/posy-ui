@@ -13,6 +13,8 @@ def ayudante():
     ours, theirs = socket.socketpair()
     fds = Gio.UnixFDList.new(); n = fds.append(theirs.fileno()); theirs.close()
     bus.call_with_unix_fd_list_sync(AYUDANTE, "/", AYUDANTE, "Talk", GLib.Variant("(h)", (n,)), None, 0, 20000, fds, None)
+    del fds  # Si no, este lado también lo tiene abierto y la respuesta no acaba nunca.
+    ours.settimeout(10)
     out = b""
     while more := ours.recv(64): out += more
     return out

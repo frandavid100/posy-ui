@@ -19,7 +19,7 @@ build io.github.frandavid100.PruebaCon cliente.py --talk-name=$name
 flatpak --user remote-add --no-gpg-verify prueba "$work/repo"
 flatpak --user install -y --noninteractive prueba io.github.frandavid100.PruebaSin io.github.frandavid100.PruebaCon >/dev/null
 python3 -m http.server 8123 --directory "$work" >/dev/null 2>&1 & trap 'kill %1' EXIT; sleep 1
-go() { flatpak run "$1" /app/bin/cliente.py "${@:2}" 2>&1 | grep RESULTADO; }
+go() { timeout 40 flatpak run "$1" /app/bin/cliente.py "${@:2}" 2>&1 | tee -a "$work/todo.txt" | grep RESULTADO || tail -5 "$work/todo.txt"; }
 echo "== Sin permisos, sin programa auxiliar"; go io.github.frandavid100.PruebaSin directo ayudante subsandbox info
 echo "== Con permiso para llamar al auxiliar, sin instalarlo"; go io.github.frandavid100.PruebaCon directo ayudante
 flatpak --user install -y --noninteractive prueba $name >/dev/null

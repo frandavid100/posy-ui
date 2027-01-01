@@ -163,8 +163,8 @@ mod tests {
 
     #[test]
     fn blocks() {
-        let text = |t: &str| Block::Text(t.into());
-        assert_eq!(parse("Uno\ndos\n\ntres"), [text("Uno dos"), text("tres")]);
+        let plain = |t: &str| Block::Text(t.into());
+        assert_eq!(parse("Uno\ndos\n\ntres"), [plain("Uno dos"), plain("tres")]);
         assert_eq!(
             parse("## Título\n- a\n  sigue\n  - b\n3. c\n#etiqueta"),
             [
@@ -174,9 +174,9 @@ mod tests {
                 Block::Item("3.".into(), 0, "c #etiqueta".into()),
             ]
         );
-        assert_eq!(parse("```\n=SUMA(A1)\n\n- x\n```\nfin"), [Block::Code("=SUMA(A1)\n\n- x".into()), text("fin")]);
+        assert_eq!(parse("```\n=SUMA(A1)\n\n- x\n```\nfin"), [Block::Code("=SUMA(A1)\n\n- x".into()), plain("fin")]);
         let row = |cells: &[&str]| cells.iter().map(|c| c.to_string()).collect::<Vec<_>>();
-        assert_eq!(parse("| a | b |\n|---|:-:|\n| 1 |\ny"), [Block::Table(vec![row(&["a", "b"]), row(&["1", ""])]), text("y")]);
+        assert_eq!(parse("| a | b |\n|---|:-:|\n| 1 |\ny"), [Block::Table(vec![row(&["a", "b"]), row(&["1", ""])]), plain("y")]);
         // A medio llegar: el bloque de código sin cerrar ya se ve como código.
         assert_eq!(parse("```rust\nlet"), [Block::Code("let".into())]);
         assert_eq!(parse(""), []);
