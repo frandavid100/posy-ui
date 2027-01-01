@@ -9,7 +9,7 @@ use std::{
 
 use gtk::{gdk, glib, prelude::*};
 
-use crate::{ElementMenu, i18n::text, style};
+use crate::{ElementMenu, access, i18n::text, style};
 
 /// Dónde está una herramienta. Lo elige la app, o quien la usa con `Toolbar::set_placement`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -42,6 +42,9 @@ impl Tool {
             widget.set_tooltip_text(Some(label));
         }
         widget.update_property(&[gtk::accessible::Property::Label(label)]);
+        if widget.is::<gtk::Button>() || widget.is::<gtk::MenuButton>() {
+            access::tell_value(&widget, label);
+        }
         Self { id, icon, label: label.into(), widget, placement: Cell::new(Placement::IfRoom), subject: None, only: false, first_out: false }
     }
 

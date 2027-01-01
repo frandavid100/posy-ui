@@ -210,6 +210,12 @@ msgstr "No se han encontrado resultados"
 msgid "Try a different search"
 msgstr "Prueba con otra búsqueda"
 
+msgid "1 result"
+msgstr "1 resultado"
+
+msgid "{count} results"
+msgstr "{count} resultados"
+
 msgid "{count} results. The first {shown} are listed."
 msgstr "{count} resultados. Se ven los {shown} primeros."
 
