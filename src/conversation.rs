@@ -159,8 +159,7 @@ impl State {
 
     fn notice(&self) {
         let account = self.account.borrow();
-        // Los modelos «cloud» de Ollama se piden al programa de este equipo, que lo reenvía todo fuera.
-        self.chat.set_notice(&if account.is_local() && !account.model.ends_with("cloud") {
+        self.chat.set_notice(&if account.stays_here() {
             text("Nothing leaves this computer.").to_string()
         } else {
             fill(text("What you write and what you choose above is sent to {service}."), &[("service", &name(&account))])
@@ -315,7 +314,7 @@ impl State {
     }
 }
 
-fn name(account: &Account) -> String {
+pub(crate) fn name(account: &Account) -> String {
     // De otro servicio solo se sabe la dirección.
     if account.service == posy_ai::Service::Other {
         let host = account.base.split("://").last().unwrap_or_default();

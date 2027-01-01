@@ -28,7 +28,7 @@ fn build(app: &adw::Application) {
         window.set_default_width(1024);
         window.set_content(Some(&gtk::Picture::builder().file(&gtk::gio::File::for_path(env("FONDO"))).content_fit(gtk::ContentFit::Fill).can_shrink(true).build()));
         window.present();
-        settings().present(Some(&window));
+        settings(&window);
         return;
     }
     let sidebar = Sidebar::new("Páginas");
@@ -126,32 +126,18 @@ fn build(app: &adw::Application) {
     window.present();
 }
 
-fn settings() -> adw::PreferencesDialog {
-    let page = adw::PreferencesPage::new();
-    let service = adw::PreferencesGroup::builder()
-        .description("Con un servicio de IA puedes preguntar sobre el documento y pedir cambios. Mientras no elijas ninguno, no se envía nada.")
-        .build();
-    let local = env("APP") == "stem";
-    let list = ["Ninguno", "Anthropic (Claude)", "Google (Gemini)", "Mistral", "OpenAI (ChatGPT)", "En este equipo (Ollama)", "Otro"];
-    service.add(&adw::ComboRow::builder().title("Servicio").model(&gtk::StringList::new(&list)).selected(if local { 5 } else { 3 }).build());
-    page.add(&service);
-    let account = adw::PreferencesGroup::new();
-    if local {
-        account.set_description(Some("Todo se queda en este equipo. Ollama tiene que estar instalado y abierto."));
-        account.add(&adw::ComboRow::builder().title("Modelo").model(&gtk::StringList::new(&["gemma4:12b"])).build());
-    } else {
-        account
-            .set_description(Some("Lo que escribas y la parte del documento que elijas se envían a Mistral. La clave se guarda en el llavero del sistema, no en tus documentos."));
-        let key = adw::PasswordEntryRow::builder().title("Clave de API").build();
-        key.set_text("esta-clave-no-existe-1234");
-        account.add(&key);
-        account.add(&adw::ComboRow::builder().title("Modelo").model(&gtk::StringList::new(&["mistral-medium-latest"])).build());
-        let get = adw::ActionRow::builder().title("Conseguir una clave").subtitle("console.mistral.ai").activatable(true).build();
-        get.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
-        account.add(&get);
-    }
-    page.add(&account);
-    let dialog = adw::PreferencesDialog::builder().title("Asistente de IA").content_width(480).content_height(if local { 330 } else { 440 }).build();
-    dialog.add(&page);
-    dialog
+/// La ventana de verdad. Con `BASE`, la de un servidor simulado; `SERVICIO` es su nombre y `CLAVE`, una inventada.
+#[cfg(feature = "ai")]
+fn settings(window: &adw::ApplicationWindow) {
+    use posy_ui::conversation::posy_ai::{Account, Key, Service};
+    let account = Service::from_id(&env("SERVICIO")).map(|service| {
+        let account = Account::new(service).key(Key::new(&env("CLAVE"))).model(&env("MODELO"));
+        if env("BASE").is_empty() { account } else { account.base(&env("BASE")) }
+    });
+    posy_ui::assistant_settings::show(window, "io.github.frandavid100.posy.assistant", "Posy", account, |now| println!("{now:?}"));
+}
+
+#[cfg(not(feature = "ai"))]
+fn settings(_: &adw::ApplicationWindow) {
+    eprintln!("Los ajustes necesitan --features ai");
 }

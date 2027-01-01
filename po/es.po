@@ -404,3 +404,66 @@ msgstr "{service} dice: {message}"
 
 msgid "The answer from {service} was cut off."
 msgstr "La respuesta de {service} se ha cortado."
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "On This Computer (Ollama)"
+msgstr "En este equipo (Ollama)"
+
+msgid "Other"
+msgstr "Otro"
+
+msgid "Service"
+msgstr "Servicio"
+
+msgid "With an AI service you can ask about the document and request changes. Until you choose one, nothing is sent."
+msgstr "Con un servicio de IA puedes preguntar sobre el documento y pedir cambios. Mientras no elijas ninguno, no se envía nada."
+
+msgid "Model"
+msgstr "Modelo"
+
+msgid "Get a Key"
+msgstr "Conseguir una clave"
+
+msgid "Address"
+msgstr "Dirección"
+
+msgid "API Key"
+msgstr "Clave de API"
+
+msgid "API Key, If It Needs One"
+msgstr "Clave de API, si hace falta"
+
+msgid "AI Assistant"
+msgstr "Asistente de IA"
+
+msgid "Everything stays on this computer."
+msgstr "Todo se queda en este equipo."
+
+msgid "Everything stays on this computer. Ollama must be installed and open."
+msgstr "Todo se queda en este equipo. Ollama tiene que estar instalado y abierto."
+
+msgid "Write the address of a service that understands the OpenAI format."
+msgstr "Escribe la dirección de un servicio que entienda el formato de OpenAI."
+
+msgid "What you write and the part of the document you choose are sent to {service}."
+msgstr "Lo que escribas y la parte del documento que elijas se envían a {service}."
+
+msgid "The key could not be saved in the system keyring: you will have to write it again next time."
+msgstr "La clave no se ha podido guardar en el llavero del sistema: tendrás que volver a escribirla la próxima vez."
+
+msgid "The key is saved in the system keyring, not in your documents."
+msgstr "La clave se guarda en el llavero del sistema, no en tus documentos."
+
+msgid "Checking…"
+msgstr "Comprobando…"
+
+msgid "{service} has no models yet."
+msgstr "{service} todavía no tiene ningún modelo."
+
+msgid "{service} does not accept this key."
+msgstr "{service} no acepta esta clave."
+
+msgid "{service} does not give a list of models."
+msgstr "{service} no da la lista de modelos."

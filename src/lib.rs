@@ -1,6 +1,8 @@
 //! Piezas de interfaz comunes a Leaf, Stem y Petal. El diseño de referencia es el de Leaf.
 pub mod about;
 pub mod assistant;
+#[cfg(feature = "ai")]
+pub mod assistant_settings;
 pub mod bar;
 #[cfg(feature = "ai")]
 pub mod conversation;

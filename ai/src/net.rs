@@ -184,6 +184,26 @@ pub fn models(account: &Account) -> Result<Vec<Model>, Error> {
     Ok(models)
 }
 
+/// Con cuál empezar: el de tamaño medio más nuevo. El usuario puede elegir otro.
+pub fn preferred(service: Service, models: &[Model]) -> Option<&Model> {
+    /// «gemini-3.8-flash» con `gemini-` y `-flash` es la 3.8.
+    fn version(id: &str, before: &str, after: &str) -> Option<(u32, u32)> {
+        let number = id.strip_prefix(before)?.strip_suffix(after)?;
+        let (major, minor) = number.split_once('.').unwrap_or((number, "0"));
+        Some((major.parse().ok()?, minor.parse().ok()?))
+    }
+    let newest = |before, after| models.iter().filter_map(|model| Some((version(&model.id, before, after)?, model))).max_by_key(|(version, _)| *version).map(|(_, model)| model);
+    let found = match service {
+        // Vienen con el más nuevo delante.
+        Service::Anthropic => models.iter().find(|model| model.id.contains("sonnet")),
+        Service::Google => newest("gemini-", "-flash"),
+        Service::Mistral => models.iter().find(|model| model.id == "mistral-medium-latest"),
+        Service::OpenAi => newest("gpt-", ""),
+        Service::Ollama | Service::Other => None,
+    };
+    found.or(models.first())
+}
+
 /// Solo los que conversan: los servicios grandes mezclan los de voz, imagen y búsqueda.
 fn listed(service: Service, model: &Value) -> Option<Model> {
     let id = model["id"].as_str()?;
@@ -204,6 +224,19 @@ fn listed(service: Service, model: &Value) -> Option<Model> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_model() {
+        let of = |service, ids: &[&str]| {
+            let models: Vec<_> = ids.iter().map(|id| Model { id: id.to_string(), name: String::new() }).collect();
+            preferred(service, &models).map(|model| model.id.clone()).unwrap_or_default()
+        };
+        assert_eq!(of(Service::Google, &["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-3.10-flash", "gemini-4-pro"]), "gemini-3.10-flash");
+        assert_eq!(of(Service::OpenAi, &["chatgpt-4o-latest", "gpt-4o", "gpt-5", "gpt-5.1", "gpt-5.1-mini"]), "gpt-5.1");
+        assert_eq!(of(Service::Anthropic, &["claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5"]), "claude-sonnet-5-6");
+        assert_eq!(of(Service::Mistral, &["a"]), "a");
+        assert_eq!(of(Service::Ollama, &[]), "");
+    }
 
     #[test]
     fn only_models_that_chat() {

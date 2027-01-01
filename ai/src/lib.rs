@@ -25,5 +25,5 @@ mod talk;
 
 pub use account::{Account, Key, Service};
 pub use error::Error;
-pub use net::{Model, Running, models, start};
+pub use net::{Model, Running, models, preferred, start};
 pub use talk::{Answer, Call, Event, Message, Outcome, Reply, Request, Stop, Tool};

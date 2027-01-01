@@ -337,7 +337,7 @@ sidebar.set_search(&search.root);
 
 ### Asistente
 
-Una conversación en una tercera pestaña. Propuesta pendiente de aprobar: las apps aún no la llevan.
+Una conversación en una tercera pestaña, que solo está si se ha configurado un servicio.
 
 ```rust
 let chat = Assistant::new(&[&t!("Selection"), &t!("Document")]);
@@ -359,6 +359,9 @@ sidebar.set_assistant(Some(chat.root.upcast_ref())); // solo con un servicio ele
   envía, para, explica los errores y devuelve al modelo lo que se ha aceptado o descartado. La app solo
   escribe `Document`: qué se lee, qué cambios puede pedir el modelo y cómo se enseñan y se aplican.
   Al cambiar de servicio se empieza de nuevo, para no mandar a uno lo que se dijo a otro.
+- «Asistente de IA…», en el menú principal, abre `assistant_settings::show(&window, APP_ID, "Stem", account,
+  |account| …)`. Cada cambio llega en el momento, y `None` es apagado: quitar la pestaña. La app guarda
+  `account.save()` y al arrancar la recupera con `assistant_settings::restore`, que trae la clave del llavero.
 - Maqueta: `APP=stem ESCENA=cambio cargo run --example assistant`.
 
 ## Atajos de teclado
@@ -452,10 +455,7 @@ let running = posy_ai::start(account, request, move |event| …); // desde otro 
 - `Error` dice qué ha pasado (clave, saldo, sin conexión, texto demasiado largo…); la app pone el texto.
 - Las respuestas del asistente se devuelven tal cual (`Message::Assistant`): llevan firmas que el
   servicio comprueba.
-- En Flatpak hace falta red. Probado con GNOME 51 (`.github/flatpak-red/`): una app sin `--share=network`
-  puede pedírselo a otra que sí lo tenga, con `--talk-name` de esa otra y nada más; D-Bus la abre sola y
-  la respuesta llega poco a poco por un socket. También funciona que el usuario dé el permiso con
-  `flatpak override`. Una app no puede darse red a sí misma. Cuál se usa está por decidir.
+- En Flatpak hace falta `--share=network`, que se pide para todos. Se descartó un programa auxiliar aparte.
 - Las pruebas usan un servidor simulado. `ai/tests/keyring.sh` prueba el llavero sin tocar el del usuario.
 
 ## Traducción

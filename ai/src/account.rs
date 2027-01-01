@@ -137,9 +137,15 @@ impl Account {
         self
     }
 
-    /// Nada sale de este equipo. Lo decide la dirección, no el servicio: un Ollama puede estar en otro.
+    /// La conexión es con este equipo. Lo decide la dirección, no el servicio: un Ollama puede estar en otro.
     pub fn is_local(&self) -> bool {
         is_loopback(host(self.base.split_once("://").map_or(self.base.as_str(), |(_, rest)| rest)))
+    }
+
+    /// Nada sale de este equipo. Los modelos «cloud» de Ollama se piden al programa de aquí, que lo
+    /// reenvía todo fuera.
+    pub fn stays_here(&self) -> bool {
+        matches!(self.service, Service::Ollama | Service::Other) && self.is_local() && !self.model.ends_with("cloud")
     }
 
     /// Está todo lo necesario para empezar.
