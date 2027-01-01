@@ -20,6 +20,8 @@ pub const ALIGN_TOP: &str = "posy-align-top-symbolic";
 pub const ALIGN_MIDDLE: &str = "posy-align-middle-symbolic";
 pub const ALIGN_BOTTOM: &str = "posy-align-bottom-symbolic";
 pub const COMMENT: &str = "posy-comment-symbolic";
+/// La pestaña «Asistente» del panel lateral.
+pub const ASSISTANT: &str = "posy-assistant-symbolic";
 /// La pestaña «Navegación» del panel lateral.
 pub const NAVIGATION: &str = "posy-navigation-symbolic";
 /// Las opciones del campo de búsqueda.

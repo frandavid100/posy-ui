@@ -9,3 +9,4 @@
   ayuda de IA. GPL-3.0-or-later.
 - `posy-image-position` viene del repositorio de Leaf, y el resto, del de Stem. Se añadieron allí junto con
   el código, con ayuda de IA, y esos repositorios no anotan ningún otro origen.
+- `posy-assistant`: dibujo original hecho para esta biblioteca con ayuda de IA. GPL-3.0-or-later.

@@ -20,7 +20,7 @@ case $1 in
     flatpak build-init "$work" io.github.frandavid100.posy.pruebas org.gnome.Platform org.gnome.Platform "$version"
     ;;
   pruebas)
-    cargo test --locked --no-run --message-format=json | jq -r 'select(.profile.test and .executable) | .executable' > "$work.txt"
+    cargo test --all-features --locked --no-run --message-format=json | jq -r 'select(.profile.test and .executable) | .executable' > "$work.txt"
     test -s "$work.txt"
     failed=0
     while read -r test; do

@@ -20,6 +20,8 @@ pub enum View {
     Pages,
     Outline,
     Review,
+    /// Solo con el asistente puesto: ver [`Sidebar::set_assistant`].
+    Assistant,
     Search,
 }
 
@@ -39,12 +41,14 @@ struct State {
     stack: gtk::Stack,
     title: gtk::Label,
     choice: gtk::DropDown,
-    tabs: [gtk::ToggleButton; 2],
+    /// Navegación, Revisión y Asistente.
+    tabs: [gtk::ToggleButton; 3],
     footer: gtk::Stack,
     add: gtk::Box,
     compare: gtk::Box,
     pages: gtk::Box,
     search: gtk::Box,
+    assistant: gtk::Box,
     /// Hojas, Estructura o Revisión: lo que se ve cuando no hay Inicio ni búsqueda.
     main: Cell<View>,
     /// La última de las dos vistas de Navegación.
@@ -73,7 +77,7 @@ impl Sidebar {
 
         let choice = gtk::DropDown::from_strings(&[pages, text("Structure")]);
         let column = || gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let (thumbnails, search) = (column(), column());
+        let (thumbnails, search, assistant) = (column(), column(), column());
         let pages_page = column();
         pages_page.append(&chooser(&choice));
         pages_page.append(&thumbnails);
@@ -89,6 +93,7 @@ impl Sidebar {
         stack.add_named(&scroll(&pages_page), Some("pages"));
         stack.add_named(&scroll(&outline_page), Some("outline"));
         stack.add_named(&scroll(&review.root), Some("review"));
+        stack.add_named(&assistant, Some("assistant"));
         stack.add_named(&search, Some("search"));
 
         let tab = |icon: &str, name: &str| {
@@ -96,8 +101,10 @@ impl Sidebar {
             tab.update_property(&[gtk::accessible::Property::Label(name)]);
             tab
         };
-        let tabs = [tab(icons::NAVIGATION, text("Navigation")), tab("document-edit-symbolic", text("Review"))];
+        let tabs = [tab(icons::NAVIGATION, text("Navigation")), tab("document-edit-symbolic", text("Review")), tab(icons::ASSISTANT, text("Assistant"))];
         tabs[1].set_group(Some(&tabs[0]));
+        tabs[2].set_group(Some(&tabs[0]));
+        tabs[2].set_visible(false);
         let row = gtk::Box::builder().spacing(6).homogeneous(true).css_classes(["posy-tabs"]).build();
         tabs.iter().for_each(|tab| row.append(tab));
         let add = gtk::Box::builder().css_classes(["posy-add"]).visible(false).build();
@@ -127,6 +134,7 @@ impl Sidebar {
             compare,
             pages: thumbnails,
             search,
+            assistant,
             main: Cell::new(View::Pages),
             navigation: Cell::new(View::Pages),
             starting: Cell::default(),
@@ -135,11 +143,11 @@ impl Sidebar {
             changed: RefCell::default(),
         });
         // `clicked` y no `toggled`: pulsar la pestaña que ya está puesta también sale de la búsqueda.
-        for (tab, review) in state.tabs.iter().zip([false, true]) {
+        for (tab, view) in state.tabs.iter().zip([None, Some(View::Review), Some(View::Assistant)]) {
             tab.connect_clicked(glib::clone!(
                 #[weak]
                 state,
-                move |_| state.show(if review { View::Review } else { state.navigation.get() })
+                move |_| state.show(view.unwrap_or(state.navigation.get()))
             ));
         }
         state.choice.connect_selected_notify(glib::clone!(
@@ -177,6 +185,22 @@ impl Sidebar {
         fill(&self.state.search, search);
     }
 
+    /// La pestaña del asistente. Con `None` se quita, y no queda rastro de él en el panel.
+    pub fn set_assistant(&self, assistant: Option<&gtk::Widget>) {
+        let state = &self.state;
+        while let Some(old) = state.assistant.first_child() {
+            state.assistant.remove(&old);
+        }
+        if let Some(assistant) = assistant {
+            assistant.set_vexpand(true);
+            state.assistant.append(assistant);
+        } else if state.main.get() == View::Assistant {
+            state.main.set(state.navigation.get());
+        }
+        state.tabs[2].set_visible(assistant.is_some());
+        state.sync();
+    }
+
     pub fn view(&self) -> View {
         self.state.shown.get()
     }
@@ -212,6 +236,9 @@ impl Sidebar {
 
 impl State {
     fn show(&self, view: View) {
+        if view == View::Assistant && self.assistant.first_child().is_none() {
+            return;
+        }
         self.searching.set(view == View::Search);
         match view {
             View::Search => {}
@@ -219,7 +246,7 @@ impl State {
             _ => {
                 self.starting.set(false);
                 self.main.set(view);
-                if view != View::Review {
+                if matches!(view, View::Pages | View::Outline) {
                     self.navigation.set(view);
                 }
             }
@@ -238,6 +265,7 @@ impl State {
             View::Pages => ("pages", "Navigation"),
             View::Outline => ("outline", "Navigation"),
             View::Review => ("review", "Review"),
+            View::Assistant => ("assistant", "Assistant"),
             View::Search => ("search", "Search"),
         };
         self.stack.set_visible_child_name(page);
@@ -245,7 +273,12 @@ impl State {
         self.footer.set_visible_child_name(if self.starting.get() { "start" } else { "navigation" });
         self.add.set_visible(view == View::Pages && self.add.first_child().is_some());
         self.compare.set_visible(view == View::Review);
-        self.tabs[(self.main.get() == View::Review) as usize].set_active(true);
+        let tab = match self.main.get() {
+            View::Review => 1,
+            View::Assistant => 2,
+            _ => 0,
+        };
+        self.tabs[tab].set_active(true);
         self.choice.set_selected((self.navigation.get() == View::Outline) as u32);
         if self.shown.replace(view) != view {
             // Copia: el aviso puede volver a cambiar la vista.
