@@ -254,7 +254,12 @@ impl State {
         if let Some(icon) = item.icon {
             line.append(&gtk::Image::from_icon_name(icon));
         }
-        let label = gtk::Label::builder().label(&item.label).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).tooltip_text(&item.label).build();
+        let label = gtk::Label::builder().label(&item.label).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).has_tooltip(true).build();
+        // Solo si no cabe: entero, el rótulo repetiría lo que ya se lee y taparía el menú de la fila.
+        label.connect_query_tooltip(|label, _, _, _, tip| {
+            tip.set_text(Some(&label.label()));
+            label.layout().is_ellipsized()
+        });
         if item.icon.is_none() && item.level == 0 {
             label.add_css_class("heading");
         }
