@@ -32,6 +32,7 @@ Darwin)
     options=(-Dwin32-backend=true -Dmedia-gstreamer=enabled -Dvulkan=enabled) ;;
 esac
 name=$(basename "$installed")
+check() { if command -v sha256sum > /dev/null; then sha256sum -c "$1"; else shasum -a 256 -c "$1"; fi; }
 made=$out/$version/$name
 if [[ ! -f $made ]]; then
     work=$(mktemp -d)
@@ -39,13 +40,21 @@ if [[ ! -f $made ]]; then
     url=https://download.gnome.org/sources/gtk/${version%.*}/gtk-$version
     curl -fsSLO --retry 3 "$url.tar.xz"
     curl -fsSL --retry 3 "$url.sha256sum" | grep "gtk-$version.tar.xz" > sum
-    if command -v sha256sum > /dev/null; then sha256sum -c sum; else shasum -a 256 -c sum; fi
+    check sum
     tar -xJf "gtk-$version.tar.xz"
     cd "gtk-$version"
     if [[ $(uname -s) != Darwin ]]; then
-        # El mismo arreglo de las letras que lleva el de MSYS2.
-        curl -fsSL --retry 3 https://raw.githubusercontent.com/msys2/MINGW-packages/master/mingw-w64-gtk4/001-fix-font-rendering.patch | patch -Np1
+        # El mismo arreglo de las letras que lleva el de MSYS2. Si deja de encajar, copiar el nuevo.
+        curl -fsSL --retry 3 -o letras.patch https://raw.githubusercontent.com/msys2/MINGW-packages/224723dcfb5b42c921ce0238d1e45232eb34a462/mingw-w64-gtk4/001-fix-font-rendering.patch
+        echo "ebac78616a7668edbfdd77b9959ad63239aa59ed12b995a9663bf2df7158be26  letras.patch" > sum
+        check sum
+        patch -Np1 < letras.patch
     fi
+    # GTK pide AccessKit por su etiqueta, que se puede mover; el commit, no. El resto de lo que usa
+    # lo fija su Cargo.lock.
+    sed -i.bak 's/^revision = 0\.18\.0$/revision = 0c52a8ce2357bbeb927f90dc9a1c19c8ec1bd2c3/' subprojects/accesskit-c.wrap
+    grep -Eq '^revision = [0-9a-f]{40}$' subprojects/accesskit-c.wrap ||
+        echo "::warning title=AccessKit sin fijar::GTK $version pide otra versión de AccessKit: poner su commit en gtk-accesskit.sh."
     meson setup build --buildtype=release --wrap-mode=nofallback --force-fallback-for=accesskit-c \
         -Daccesskit=enabled -Daccesskit-c:default_library=static \
         -Dbuild-examples=false -Dbuild-tests=false -Dbuild-testsuite=false -Dbuild-demos=false \
