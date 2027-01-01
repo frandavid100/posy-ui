@@ -1,7 +1,12 @@
 //! Piezas de interfaz comunes a Leaf, Stem y Petal. El diseño de referencia es el de Leaf.
 pub mod about;
 pub mod access;
+pub mod assistant;
+#[cfg(feature = "ai")]
+pub mod assistant_settings;
 pub mod bar;
+#[cfg(feature = "ai")]
+pub mod conversation;
 mod customize;
 pub mod dialogs;
 pub mod history;
@@ -9,6 +14,7 @@ pub mod i18n;
 pub mod icons;
 pub mod keys;
 pub mod losses;
+mod markdown;
 pub mod menu;
 pub mod motion;
 pub mod outline;
@@ -26,6 +32,7 @@ pub mod watch;
 pub mod zoom;
 
 pub use about::About;
+pub use assistant::Assistant;
 pub use bar::{Group, Placement, Tool, Toolbar};
 pub use history::{History, Room};
 pub use i18n::Catalog;

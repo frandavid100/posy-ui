@@ -1,0 +1,25 @@
+[package]
+name = "posy-ai"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Conexión con servicios de IA y modelos locales para Leaf, Stem y Petal, sin interfaz"
+
+[dependencies]
+serde_json = "1"
+# La 3.6 trae `Agent::shutdown`, que corta una respuesta a medias.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+# `ring`, como en Leaf: el otro proveedor compila mucho más código en C, y en Windows pide NASM.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+# Abre libsecret solo al usar el llavero: quien no use la IA no la carga.
+libloading = "0.8"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }

@@ -332,3 +332,144 @@ msgstr "Tus cambios no se están guardando: {e}"
 
 msgid "The file is no longer in its folder."
 msgstr "El archivo ya no está en su carpeta."
+
+msgid "Assistant"
+msgstr "Asistente"
+
+msgid "What the Assistant Reads"
+msgstr "Lo que lee el asistente"
+
+msgid "New Conversation"
+msgstr "Conversación nueva"
+
+msgid "Try Again"
+msgstr "Reintentar"
+
+msgid "Accept"
+msgstr "Aceptar"
+
+msgid "Accepted"
+msgstr "Aceptado"
+
+msgid "Discarded"
+msgstr "Descartado"
+
+msgid "The document has changed"
+msgstr "El documento ha cambiado"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Send"
+msgstr "Enviar"
+
+msgid "Nothing leaves this computer."
+msgstr "Nada sale de este equipo."
+
+msgid "What you write and what you choose above is sent to {service}."
+msgstr "Lo que escribas y lo que elijas arriba se envía a {service}."
+
+msgid "{service} did not answer this. Try asking in another way."
+msgstr "{service} no ha contestado a esto. Prueba a pedirlo de otra manera."
+
+msgid "The answer was too long and is not complete."
+msgstr "La respuesta era demasiado larga y no está completa."
+
+msgid "The assistant is taking too many steps. You can let it go on."
+msgstr "El asistente está dando demasiados pasos. Puedes dejar que siga."
+
+msgid "{service} does not accept the key. Change it in the assistant settings."
+msgstr "{service} no acepta la clave. Cámbiala en los ajustes del asistente."
+
+msgid "Your {service} account has no credit left."
+msgstr "Tu cuenta de {service} se ha quedado sin saldo."
+
+msgid "{service} is receiving too many requests. Wait a little and try again."
+msgstr "{service} está recibiendo demasiadas peticiones. Espera un poco y vuelve a intentarlo."
+
+msgid "This is too long for the model. Select only a part, or start a new conversation."
+msgstr "Es demasiado largo para el modelo. Selecciona solo una parte o empieza otra conversación."
+
+msgid "{service} does not have the model “{model}”. Choose another in the assistant settings."
+msgstr "{service} no tiene el modelo «{model}». Elige otro en los ajustes del asistente."
+
+msgid "Could not connect to {service}. Check your internet connection."
+msgstr "No se ha podido conectar con {service}. Comprueba la conexión a internet."
+
+msgid "{service} is not open on this computer."
+msgstr "{service} no está abierto en este equipo."
+
+msgid "{service} is taking too long to answer."
+msgstr "{service} tarda demasiado en contestar."
+
+msgid "The address must begin with https, so that nobody else can read the key."
+msgstr "La dirección tiene que empezar por https, para que nadie más pueda leer la clave."
+
+msgid "{service} says: {message}"
+msgstr "{service} dice: {message}"
+
+msgid "The answer from {service} was cut off."
+msgstr "La respuesta de {service} se ha cortado."
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "On This Computer (Ollama)"
+msgstr "En este equipo (Ollama)"
+
+msgid "Other"
+msgstr "Otro"
+
+msgid "Service"
+msgstr "Servicio"
+
+msgid "With an AI service you can ask about the document and request changes. Until you choose one, nothing is sent."
+msgstr "Con un servicio de IA puedes preguntar sobre el documento y pedir cambios. Mientras no elijas ninguno, no se envía nada."
+
+msgid "Model"
+msgstr "Modelo"
+
+msgid "Get a Key"
+msgstr "Conseguir una clave"
+
+msgid "Address"
+msgstr "Dirección"
+
+msgid "API Key"
+msgstr "Clave de API"
+
+msgid "API Key, If It Needs One"
+msgstr "Clave de API, si hace falta"
+
+msgid "AI Assistant"
+msgstr "Asistente de IA"
+
+msgid "Everything stays on this computer."
+msgstr "Todo se queda en este equipo."
+
+msgid "Everything stays on this computer. Ollama must be installed and open."
+msgstr "Todo se queda en este equipo. Ollama tiene que estar instalado y abierto."
+
+msgid "Write the address of a service that understands the OpenAI format."
+msgstr "Escribe la dirección de un servicio que entienda el formato de OpenAI."
+
+msgid "What you write and the part of the document you choose are sent to {service}."
+msgstr "Lo que escribas y la parte del documento que elijas se envían a {service}."
+
+msgid "The key could not be saved in the system keyring: you will have to write it again next time."
+msgstr "La clave no se ha podido guardar en el llavero del sistema: tendrás que volver a escribirla la próxima vez."
+
+msgid "The key is saved in the system keyring, not in your documents."
+msgstr "La clave se guarda en el llavero del sistema, no en tus documentos."
+
+msgid "Checking…"
+msgstr "Comprobando…"
+
+msgid "{service} has no models yet."
+msgstr "{service} todavía no tiene ningún modelo."
+
+msgid "{service} does not accept this key."
+msgstr "{service} no acepta esta clave."
+
+msgid "{service} does not give a list of models."
+msgstr "{service} no da la lista de modelos."

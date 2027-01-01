@@ -355,6 +355,35 @@ sidebar.set_search(&search.root);
   guardado («1290»), también con `lookIn: formulas`. Cambiaría celdas que no se han listado. Hay que
   buscar en el texto que se edita y escribir solo en las celdas de la lista, en un paso que se deshaga.
 
+### Asistente
+
+Una conversación en una tercera pestaña, que solo está si se ha configurado un servicio.
+
+```rust
+let chat = Assistant::new(&[&t!("Selection"), &t!("Document")]);
+chat.set_notice(&t!("What you send goes to {service}."));
+chat.connect_act(|act| match act {
+    Act::Send(said, scope) => …, // chat.say(&said), chat.start() y posy_ai::start
+    Act::Accept(id) => …,        // aplicarlo en un paso que se deshaga, y chat.decide(&id, …)
+    …
+});
+sidebar.set_assistant(Some(chat.root.upcast_ref())); // solo con un servicio elegido
+```
+
+- Sin `set_assistant`, o con `None`, el panel es el de siempre: dos pestañas y nada sobre la IA.
+- La pieza no se conecta. Lo que llega se le da con `append`, y acaba con `finish` o con `fail`.
+- `propose` enseña un cambio con Aceptar y Descartar. No toca el documento: eso lo hace la app.
+- Entiende el Markdown habitual de las respuestas. No carga imágenes ni pone enlaces: el texto de un
+  documento podría usarlos para sacar datos fuera.
+- Con la función `ai` de Cargo, `Conversation::new(&chat, account, document)` lo une todo: guarda lo dicho,
+  envía, para, explica los errores y devuelve al modelo lo que se ha aceptado o descartado. La app solo
+  escribe `Document`: qué se lee, qué cambios puede pedir el modelo y cómo se enseñan y se aplican.
+  Al cambiar de servicio se empieza de nuevo, para no mandar a uno lo que se dijo a otro.
+- «Asistente de IA…», en el menú principal, abre `assistant_settings::show(&window, APP_ID, "Stem", account,
+  |account| …)`. Cada cambio llega en el momento, y `None` es apagado: quitar la pestaña. La app guarda
+  `account.save()` y al arrancar la recupera con `assistant_settings::restore`, que trae la clave del llavero.
+- Maqueta: `APP=stem ESCENA=cambio cargo run --example assistant`.
+
 ## Atajos de teclado
 
 ```rust
@@ -429,6 +458,25 @@ if let Some(updates) = &updates {
 - La app se cierra con `app.quit`, que tiene que preguntar por los cambios sin guardar.
 - `Info.plist` lleva `SUFeedURL` y `SUPublicEDKey`, y un `CFBundleVersion` que crece en cada versión.
 - `.github/mac/package.py` monta la app de ejemplo: qué parte de Sparkle hace falta y en qué orden se firma.
+
+## Conexión del asistente: `posy-ai`
+
+En `ai/`, sin interfaz ni GTK, para que sirva también a una app que no use esta biblioteca.
+
+```rust
+let account = Account::new(Service::Mistral).model("…").key(posy_ai::keys::load(APP_ID, Service::Mistral)?…);
+let running = posy_ai::start(account, request, move |event| …); // desde otro hilo
+```
+
+- Anthropic, Google, Mistral, OpenAI, Ollama en el propio equipo, u otra dirección compatible con OpenAI.
+- `running.cancel()`, o soltarlo, corta la conexión al momento y no llega nada más.
+- La clave va al llavero del sistema (Secret Service, Llaveros o el Administrador de credenciales), nunca
+  a los ajustes. Sin llavero no se guarda: se avisa. No sale en `Debug` ni se envía sin cifrar fuera del equipo.
+- `Error` dice qué ha pasado (clave, saldo, sin conexión, texto demasiado largo…); la app pone el texto.
+- Las respuestas del asistente se devuelven tal cual (`Message::Assistant`): llevan firmas que el
+  servicio comprueba.
+- En Flatpak hace falta `--share=network`, que se pide para todos. Se descartó un programa auxiliar aparte.
+- Las pruebas usan un servidor simulado. `ai/tests/keyring.sh` prueba el llavero sin tocar el del usuario.
 
 ## Traducción
 
