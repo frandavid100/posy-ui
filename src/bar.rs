@@ -9,7 +9,7 @@ use std::{
 
 use gtk::{gdk, glib, prelude::*};
 
-use crate::{ElementMenu, access, i18n::text, style};
+use crate::{ElementMenu, LazyMenu, access, i18n::text, style};
 
 /// Dónde está una herramienta. Lo elige la app, o quien la usa con `Toolbar::set_placement`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,6 +64,11 @@ impl Tool {
 
     /// El menú de un elemento, con su título como nombre.
     pub fn menu(id: &'static str, icon: &'static str, menu: &ElementMenu) -> Self {
+        Self::new(id, icon, menu.title(), &menu.button(icon))
+    }
+
+    /// Igual, con un menú que se crea al abrirlo.
+    pub fn lazy_menu(id: &'static str, icon: &'static str, menu: &LazyMenu) -> Self {
         Self::new(id, icon, menu.title(), &menu.button(icon))
     }
 

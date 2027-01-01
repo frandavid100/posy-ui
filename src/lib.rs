@@ -40,7 +40,7 @@ pub use bar::{Group, Placement, Tool, Toolbar};
 pub use history::{History, Room};
 pub use i18n::Catalog;
 pub use losses::LossesButton;
-pub use menu::{ElementMenu, Page};
+pub use menu::{ElementMenu, LazyMenu, Page};
 pub use motion::animates;
 pub use palette::{Color, Palette};
 pub use search::Search;

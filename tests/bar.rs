@@ -4,13 +4,18 @@ use std::{cell::Cell, rc::Rc};
 use adw::prelude::*;
 use common::{button, find, settle};
 use gtk::gio;
-use posy_ui::{ElementMenu, Group, Placement, Tool, Toolbar};
+use posy_ui::{ElementMenu, Group, LazyMenu, Placement, Tool, Toolbar};
 
 mod common;
 
 #[test]
 fn toolbar() {
     adw::init().unwrap();
+    // Un menú que se crea al abrirlo se porta igual.
+    [false, true].into_iter().for_each(check);
+}
+
+fn check(lazy: bool) {
     let window = gtk::Window::builder().default_width(440).default_height(500).build();
     let actions = gio::SimpleActionGroup::new();
     window.insert_action_group("test", Some(&actions));
@@ -22,9 +27,17 @@ fn toolbar() {
         actions.add_action(&action);
     }
 
-    let table = ElementMenu::new("Tabla");
-    table.insert().command("Insertar tabla", "test.insert");
-    let table_button = table.button("view-grid-symbolic");
+    let fill = |table: &ElementMenu| {
+        table.insert().command("Insertar tabla", "test.insert");
+    };
+    let (table, table_button) = if lazy {
+        let menu = LazyMenu::new("Tabla", fill);
+        (menu.popover.clone(), menu.button("view-grid-symbolic"))
+    } else {
+        let menu = ElementMenu::new("Tabla");
+        fill(&menu);
+        (menu.popover.clone(), menu.button("view-grid-symbolic"))
+    };
     let size = gtk::SpinButton::with_range(1.0, 99.0, 1.0);
     size.set_width_request(160);
     let wide = gtk::Button::builder().label("Siempre").width_request(220).build();
@@ -78,14 +91,14 @@ fn toolbar() {
         settle();
         button(&list, "Tabla").unwrap().emit_clicked();
         settle();
-        assert!(table.popover.is_visible());
-        button(&table.popover, "Insertar tabla").unwrap().emit_clicked();
+        assert!(table.is_visible());
+        button(&table, "Insertar tabla").unwrap().emit_clicked();
         settle();
         assert_eq!(runs.get(), turn);
-        assert_eq!(table_button.popover().as_ref(), Some(&table.popover));
+        assert_eq!(table_button.popover().as_ref(), Some(&table));
         assert_eq!(more.popover().as_ref(), Some(&list));
         // Sin superficie, GTK cierra la app si el puntero sigue en el menú que se acaba de cerrar.
-        assert!(table.popover.is_realized() && list.is_realized());
+        assert!(table.is_realized() && list.is_realized());
     }
 
     assert_eq!(closed.get(), 1, "pasar al menú de una herramienta no cuenta como cerrar");
@@ -111,7 +124,7 @@ fn toolbar() {
     bar.set_placement("table", Placement::More);
     bar.set_placement("size", Placement::More);
     settle();
-    let table_menu: gtk::Popover = table.popover.clone().upcast();
+    let table_menu: gtk::Popover = table.clone().upcast();
     let before = (runs.get(), closed.get());
     assert!(bar.open("table"));
     settle();
