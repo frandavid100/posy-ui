@@ -6,6 +6,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
     rc::Rc,
+    time::Duration,
 };
 
 use futures_util::StreamExt;
@@ -21,6 +22,9 @@ use crate::{
 
 /// Las veces seguidas que el modelo puede pedir cosas sin que nadie le conteste.
 const ROUNDS: usize = 8;
+/// Lo que se espera antes de insistir a un servicio saturado, y lo más que se espera si lo pide él.
+const PAUSES: [Duration; 2] = [Duration::from_millis(1500), Duration::from_secs(4)];
+const LONGEST: Duration = Duration::from_secs(15);
 
 /// Lo que pone la app. Lo que es para el modelo no se traduce.
 pub trait Document {
@@ -76,6 +80,8 @@ struct State {
     /// Cambia con cada envío y al parar: lo que llegue de uno anterior no cuenta.
     turn: Cell<usize>,
     rounds: Cell<usize>,
+    /// Cuántas veces seguidas ha contestado que está saturado.
+    busy: Cell<usize>,
 }
 
 impl Conversation {
@@ -93,6 +99,7 @@ impl Conversation {
             partial: RefCell::default(),
             turn: Cell::default(),
             rounds: Cell::default(),
+            busy: Cell::default(),
         });
         let weak = Rc::downgrade(&state);
         chat.connect_act(move |act| {
@@ -150,6 +157,7 @@ impl State {
             Act::New => self.clear(),
             Act::Retry => {
                 self.rounds.set(0);
+                self.busy.set(0);
                 self.start();
             }
             Act::Go(id) => self.document.go(&id),
@@ -201,6 +209,7 @@ impl State {
         self.messages.borrow_mut().push(Message::User(whole));
         self.chat.say(said);
         self.rounds.set(0);
+        self.busy.set(0);
         self.start();
     }
 
@@ -229,6 +238,10 @@ impl State {
     fn start(self: &Rc<Self>) {
         self.cut();
         self.chat.start();
+        self.ask();
+    }
+
+    fn ask(self: &Rc<Self>) {
         let request = Request { system: self.document.system(), messages: self.messages.borrow().clone(), tools: self.document.tools() };
         let (tell, mut events) = futures_channel::mpsc::unbounded();
         let running = posy_ai::start(self.account.borrow().clone(), request, move |event| drop(tell.unbounded_send(event)));
@@ -248,8 +261,33 @@ impl State {
         });
     }
 
+    /// Un servicio saturado suele contestar al momento siguiente: se insiste un poco antes de decirlo.
+    fn insist(self: &Rc<Self>, wait: Option<Duration>) -> bool {
+        let Some(&pause) = PAUSES.get(self.busy.get()) else { return false };
+        let pause = wait.unwrap_or(pause);
+        if pause > LONGEST {
+            return false;
+        }
+        self.busy.set(self.busy.get() + 1);
+        let (weak, turn) = (Rc::downgrade(self), self.turn.get());
+        glib::timeout_add_local_once(pause, move || {
+            if let Some(state) = weak.upgrade().filter(|state| state.turn.get() == turn) {
+                state.ask();
+            }
+        });
+        true
+    }
+
     fn done(self: &Rc<Self>, result: Result<Reply, Error>) {
+        let started = !self.partial.borrow().is_empty();
         self.cut();
+        if let Err(Error::Busy(wait)) = &result
+            && !started
+            && self.insist(*wait)
+        {
+            return;
+        }
+        self.busy.set(0);
         let reply = match result {
             Ok(reply) => reply,
             Err(error) => return self.chat.fail(&problem(&error, &self.account.borrow()), error.is_passing()),
@@ -340,7 +378,11 @@ pub fn problem(error: &Error, account: &Account) -> String {
     match error {
         Error::Key => named(text("{service} does not accept the key. Change it in the assistant settings.")),
         Error::Credit => named(text("Your {service} account has no credit left.")),
-        Error::Busy(_) => named(text("{service} is receiving too many requests. Wait a little and try again.")),
+        Error::Busy(_) => named(text("{service} is overloaded right now. Try again in a while, or choose another model in the assistant settings.")),
+        Error::Limit(said) => {
+            let limit = named(text("You have reached a limit of {service}. Wait a little, or choose another model in the assistant settings."));
+            if said.is_empty() { limit } else { format!("{limit}\n\n{}", fill(text("{service} says: {message}"), &[("service", &name), ("message", said)])) }
+        }
         Error::TooLong => text("This is too long for the model. Select only a part, or start a new conversation.").into(),
         Error::Model => named(text("{service} does not have the model “{model}”. Choose another in the assistant settings.")),
         Error::Offline => named(text("Could not connect to {service}. Check your internet connection.")),

@@ -233,7 +233,7 @@ fn what_can_go_wrong() {
     let open = |answer| with(answer, Service::OpenAi);
     assert_eq!(open(failed("401 Unauthorized", r#"{"error":{"message":"Incorrect API key provided: clave-secreta"}}"#)), Err(Error::Key));
     assert_eq!(open(failed("500 X", r#"{"error":{"message":"mal con clave-secreta"}}"#)), Err(Error::Service("mal con …".into())));
-    let busy = failed("429 X", "{}").replace("connection:", "retry-after: 7\r\nconnection:");
+    let busy = failed("503 X", "{}").replace("connection:", "retry-after: 7\r\nconnection:");
     assert_eq!(open(busy), Err(Error::Busy(Some(Duration::from_secs(7)))));
     // No se sigue una redirección: se llevaría la clave.
     assert_eq!(open(failed("302 Found", "").replace("connection:", "location: http://127.0.0.1:9/\r\nconnection:")), Err(Error::Model));

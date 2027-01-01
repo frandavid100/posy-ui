@@ -123,12 +123,25 @@ fn conversation() {
         calls(&[("3", "replace", json!({ "text": "a" })), ("4", "replace", json!({ "text": "old" })), ("5", "replace", json!({ "text": "c" }))]),
         json!({ "content": "Done **now**" }),
         "401 Unauthorized".into(),
+        // Tres veces saturado antes de decirlo, y al reintentar, una.
+        "503 Busy".into(),
+        "503 Busy".into(),
+        "503 Busy".into(),
         "503 Busy".into(),
         json!({ "content": "Back" }),
         Value::Null,
         json!({ "content": "Last" }),
     ]);
-    let asked = || asked.recv_timeout(Duration::from_secs(5)).expect("no ha pedido nada")["messages"].as_array().unwrap().clone();
+    let asked = || {
+        let end = std::time::Instant::now() + Duration::from_secs(8);
+        loop {
+            match asked.try_recv() {
+                Ok(body) => return body["messages"].as_array().unwrap().clone(),
+                Err(_) if std::time::Instant::now() < end => settle(),
+                Err(_) => panic!("no ha pedido nada"),
+            }
+        }
+    };
     let chat = Rc::new(Assistant::new(&["Selection", "Document"]));
     let window = gtk::Window::builder().child(&chat.root).default_width(240).default_height(600).build();
     window.present();
@@ -179,9 +192,17 @@ fn conversation() {
     let busy = asked();
     assert_eq!(busy.last().unwrap(), &user("Document: one\n\nBusy"));
     assert!(busy.iter().all(|m| m["content"] != "Key"));
-    button(&chat.root, "Try Again").unwrap().emit_clicked();
+    assert!(button(&chat.root, "Try Again").is_none() && find(chat.root.upcast_ref(), &|w| w.is::<gtk::Spinner>()).is_some());
+    assert_eq!((asked(), asked()), (busy.clone(), busy.clone()));
     settle();
-    assert_eq!(asked(), busy);
+    assert!(sees(&chat, "Ollama is overloaded right now."));
+    let again = button(&chat.root, "Try Again").unwrap();
+    again.grab_focus();
+    again.emit_clicked();
+    settle();
+    assert!(view.has_focus());
+    assert_eq!((asked(), asked()), (busy.clone(), busy));
+    settle();
     assert!(sees(&chat, "Back"));
 
     // Al parar se queda lo que había llegado.
