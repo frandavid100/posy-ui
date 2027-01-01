@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{Error, Service};
 
@@ -45,6 +45,44 @@ pub struct Answer {
     pub calls: Vec<Call>,
     /// Tal como llegó, y de quién. Algunos firman lo que piensan y lo piden de vuelta sin cambios.
     pub(crate) raw: Option<(Service, Value)>,
+}
+
+impl Message {
+    /// Para guardarlo en este equipo y seguir otro día.
+    pub fn save(&self) -> Value {
+        match self {
+            Self::User(said) => json!({ "user": said }),
+            Self::Assistant(answer) => {
+                let calls: Vec<_> = answer.calls.iter().map(|call| json!({ "id": call.id, "name": call.name, "input": call.input })).collect();
+                json!({ "assistant": answer.text, "calls": calls, "raw": answer.raw.as_ref().map(|(service, raw)| json!([service.id(), raw])) })
+            }
+            Self::Outcomes(all) => json!({ "outcomes": all.iter().map(Outcome::save).collect::<Vec<_>>() }),
+        }
+    }
+
+    /// `None` si no es lo que guarda `save`.
+    pub fn load(saved: &Value) -> Option<Self> {
+        if let Some(said) = saved["user"].as_str() {
+            return Some(Self::User(said.into()));
+        }
+        if let Some(all) = saved["outcomes"].as_array() {
+            return all.iter().map(Outcome::load).collect::<Option<_>>().map(Self::Outcomes);
+        }
+        let text = |value: &Value| value.as_str().map(str::to_string);
+        let calls = saved["calls"].as_array()?.iter().map(|call| Some(Call { id: text(&call["id"])?, name: text(&call["name"])?, input: call["input"].clone() }));
+        let raw = saved["raw"][0].as_str().and_then(Service::from_id).map(|service| (service, saved["raw"][1].clone()));
+        Some(Self::Assistant(Answer { text: text(&saved["assistant"])?, calls: calls.collect::<Option<_>>()?, raw }))
+    }
+}
+
+impl Outcome {
+    pub fn save(&self) -> Value {
+        json!({ "id": self.id, "text": self.text, "failed": self.failed })
+    }
+
+    pub fn load(saved: &Value) -> Option<Self> {
+        Some(Self { id: saved["id"].as_str()?.into(), text: saved["text"].as_str()?.into(), failed: saved["failed"].as_bool()? })
+    }
 }
 
 impl Answer {
@@ -101,4 +139,23 @@ pub(crate) fn input(text: &str) -> Result<Value, Error> {
         return Ok(Value::Object(Default::default()));
     }
     serde_json::from_str(text).ok().filter(Value::is_object).ok_or(Error::Broken)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_come_back_as_they_were() {
+        let call = Call { id: "1".into(), name: "replace".into(), input: json!({ "text": "ñ" }) };
+        for message in [
+            Message::User("Hi".into()),
+            Message::Assistant(Answer::new("Half")),
+            Message::Assistant(Answer { text: String::new(), calls: vec![call], raw: Some((Service::Anthropic, json!([{ "signature": "x" }]))) }),
+            Message::Outcomes(vec![Outcome { id: "1".into(), text: "Done".into(), failed: true }]),
+        ] {
+            assert_eq!(Message::load(&message.save()), Some(message));
+        }
+        assert_eq!(Message::load(&json!({ "assistant": "No calls" })), None);
+    }
 }

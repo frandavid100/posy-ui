@@ -131,6 +131,7 @@ fn conversation() {
         json!({ "content": "Back" }),
         Value::Null,
         json!({ "content": "Last" }),
+        json!({ "content": "Again" }),
     ]);
     let asked = || {
         let end = std::time::Instant::now() + Duration::from_secs(8);
@@ -148,6 +149,9 @@ fn conversation() {
     let log = Rc::new(RefCell::new(vec![]));
     let account = Account::new(Service::Ollama).base(&base).model("m");
     let conversation = Conversation::new(&chat, account.clone(), Doc(log.clone()));
+    let told = Rc::new(std::cell::Cell::new(0));
+    let count = told.clone();
+    conversation.connect_changed(move || count.set(count.get() + 1));
     settle();
     assert!(sees(&chat, "Nothing leaves this computer."));
     conversation.set_account(account.clone().model("big-cloud"));
@@ -213,6 +217,34 @@ fn conversation() {
     send("More");
     let more = asked();
     assert_eq!(more[more.len() - 3..], [user("Long"), json!({ "role": "assistant", "content": "Half" }), user("More")]);
+
+    settle();
+    assert!(sees(&chat, "Last"));
+
+    // Al abrirla otro día se ve igual y sigue donde estaba.
+    let saved: Value = serde_json::from_str(&conversation.save().unwrap().to_string()).unwrap();
+    assert!(told.get() > 5);
+    let second = Rc::new(Assistant::new(&["Selection", "Document"]));
+    window.set_child(Some(&second.root));
+    let other = Conversation::new(&second, Account::new(Service::Mistral).model("m"), Doc(log.clone()));
+    assert!(!other.restore(&saved) && other.save().is_none());
+    let back = Conversation::new(&second, Account::new(Service::Ollama).base(&base).model("m"), Doc(log.clone()));
+    assert!(back.restore(&saved));
+    settle();
+    assert_eq!(back.save().unwrap(), saved);
+    assert_eq!(back.replies(), conversation.replies());
+    for text in ["Hi", "New a", "Rejected", "The document has changed", "Done now", "Long", "Half", "Last"] {
+        assert!(sees(&second, text), "{text}");
+    }
+    option(&second.root, "Accept").emit_clicked();
+    assert_eq!(log.take(), ["accept c"]);
+    back.ask("Go on");
+    let on = asked();
+    assert_eq!((&on[..more.len()], on.len()), (&more[..], more.len() + 2));
+    settle();
+    assert!(sees(&second, "Again"));
+    window.set_child(Some(&chat.root));
+    settle();
 
     // Otro servicio: no le llega nada de lo anterior, y el cambio sin contestar se quita.
     conversation.set_account(Account::new(Service::Mistral).model("m"));

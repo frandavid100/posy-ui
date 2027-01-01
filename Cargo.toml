@@ -12,11 +12,12 @@ description = "Piezas de interfaz comunes a Leaf, Stem y Petal"
 
 [features]
 # El asistente conectado a un servicio. Sin esto solo está la pieza del panel.
-ai = ["dep:posy-ai", "dep:futures-channel", "dep:futures-util"]
+ai = ["dep:posy-ai", "dep:serde_json", "dep:futures-channel", "dep:futures-util"]
 
 [dependencies]
 posy-ai = { path = "ai", optional = true }
 # Los que ya usa glib.
+serde_json = { version = "1", optional = true }
 futures-channel = { version = "0.3", optional = true }
 futures-util = { version = "0.3", default-features = false, optional = true }
 # Las mismas versiones que usan las tres apps.

@@ -14,6 +14,7 @@ use gtk::glib;
 use posy_ai::{Account, Answer, Call, Error, Event, Message, Outcome, Reply, Request, Running, Stop, Tool};
 
 pub use posy_ai;
+use serde_json::{Value, json};
 
 use crate::{
     assistant::{Act, Assistant, Decision, Proposal},
@@ -60,6 +61,13 @@ enum Waiting {
     Proposal(String, String),
 }
 
+/// Lo que se ve en el panel, para volver a ponerlo otro día.
+enum Shown {
+    Said(String),
+    Reply(String),
+    Proposal(Proposal),
+}
+
 pub struct Conversation {
     state: Rc<State>,
 }
@@ -69,6 +77,8 @@ struct State {
     document: Box<dyn Document>,
     account: RefCell<Account>,
     messages: RefCell<Vec<Message>>,
+    shown: RefCell<Vec<Shown>>,
+    changed: RefCell<Option<Rc<dyn Fn()>>>,
     /// Lo último que se envió del documento, para no repetirlo.
     sent: RefCell<String>,
     waiting: RefCell<Vec<Waiting>>,
@@ -92,6 +102,8 @@ impl Conversation {
             document: Box::new(document),
             account: RefCell::new(account),
             messages: RefCell::default(),
+            shown: RefCell::default(),
+            changed: RefCell::default(),
             sent: RefCell::default(),
             waiting: RefCell::default(),
             proposals: RefCell::default(),
@@ -135,6 +147,93 @@ impl Conversation {
         self.state.messages.borrow().iter().filter(|one| matches!(one, Message::Assistant(answer) if !answer.text.trim().is_empty())).count()
     }
 
+    /// Avisa cada vez que hay algo nuevo que guardar.
+    pub fn connect_changed(&self, run: impl Fn() + 'static) {
+        self.state.changed.replace(Some(Rc::new(run)));
+    }
+
+    /// Para seguir otro día en este equipo. Lleva el texto del documento que se envió: guárdalo solo
+    /// donde pueda leerlo el usuario. `None` si está vacía.
+    pub fn save(&self) -> Option<Value> {
+        let state = &self.state;
+        let (account, messages) = (state.account.borrow(), state.messages.borrow());
+        if messages.is_empty() {
+            return None;
+        }
+        let proposals = state.proposals.borrow();
+        let shown = state.shown.borrow();
+        let shown = shown.iter().map(|one| match one {
+            Shown::Said(said) => json!({ "said": said }),
+            Shown::Reply(reply) => json!({ "reply": reply }),
+            Shown::Proposal(one) => {
+                let decision = proposals.get(&one.id).copied().flatten().map(Decision::id);
+                json!({ "proposal": one.id, "title": one.title, "text": one.text, "detail": one.detail, "decision": decision })
+            }
+        });
+        let waiting = state.waiting.borrow();
+        let waiting = waiting.iter().map(|one| match one {
+            Waiting::Said(outcome) => outcome.save(),
+            Waiting::Proposal(call, id) => json!({ "call": call, "proposal": id }),
+        });
+        Some(json!({
+            "service": account.service.id(),
+            "base": account.base,
+            "messages": messages.iter().map(Message::save).collect::<Vec<_>>(),
+            "sent": *state.sent.borrow(),
+            "shown": shown.collect::<Vec<_>>(),
+            "waiting": waiting.collect::<Vec<_>>(),
+        }))
+    }
+
+    /// Pone en una conversación nueva lo que dio `save`. `false` si era con otro servicio, que no tiene
+    /// por qué recibir lo que se dijo al anterior, o no se entiende. Después, la app cuenta con `decide`
+    /// qué ha sido de cada cambio.
+    pub fn restore(&self, saved: &Value) -> bool {
+        let state = &self.state;
+        {
+            let account = state.account.borrow();
+            if saved["service"] != account.service.id() || saved["base"] != account.base.as_str() {
+                return false;
+            }
+        }
+        let list = |name: &str| saved[name].as_array().cloned().unwrap_or_default();
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+        let messages: Option<Vec<_>> = list("messages").iter().map(Message::load).collect();
+        let waiting: Option<Vec<_>> = list("waiting")
+            .iter()
+            .map(|one| match one["proposal"].as_str() {
+                Some(id) => Some(Waiting::Proposal(text(&one["call"]), id.into())),
+                None => Outcome::load(one).map(Waiting::Said),
+            })
+            .collect();
+        let (Some(messages), Some(waiting)) = (messages.filter(|all| !all.is_empty()), waiting) else { return false };
+        state.messages.replace(messages);
+        state.waiting.replace(waiting);
+        state.sent.replace(text(&saved["sent"]));
+        for one in list("shown") {
+            let shown = if let Some(said) = one["said"].as_str() {
+                state.chat.say(said);
+                Shown::Said(said.into())
+            } else if let Some(reply) = one["reply"].as_str() {
+                state.chat.start();
+                state.chat.append(reply);
+                state.chat.finish();
+                Shown::Reply(reply.into())
+            } else if let Some(id) = one["proposal"].as_str() {
+                let proposal = Proposal { id: id.into(), title: text(&one["title"]), text: text(&one["text"]), detail: text(&one["detail"]) };
+                state.chat.propose(&proposal);
+                let decision = one["decision"].as_str().and_then(Decision::from_id);
+                state.chat.decide(id, decision);
+                state.proposals.borrow_mut().insert(id.into(), decision);
+                Shown::Proposal(proposal)
+            } else {
+                continue;
+            };
+            state.shown.borrow_mut().push(shown);
+        }
+        true
+    }
+
     /// Lo que pasa con un cambio sin usar el panel: se acepta en el documento, se deshace (`None`) o
     /// deja de valer.
     pub fn decide(&self, id: &str, decision: Option<Decision>) {
@@ -148,7 +247,28 @@ impl Drop for Conversation {
     }
 }
 
+impl Decision {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Accepted => "accepted",
+            Self::Discarded => "discarded",
+            Self::Outdated => "outdated",
+        }
+    }
+
+    fn from_id(id: &str) -> Option<Self> {
+        [Self::Accepted, Self::Discarded, Self::Outdated].into_iter().find(|one| one.id() == id)
+    }
+}
+
 impl State {
+    fn tell(&self) {
+        let run = self.changed.borrow().clone();
+        if let Some(run) = run {
+            run();
+        }
+    }
+
     fn act(self: &Rc<Self>, act: Act) {
         match act {
             Act::Send(said, scope) => self.send(&said, scope),
@@ -189,6 +309,7 @@ impl State {
             *old = decision;
         }
         self.chat.decide(id, decision);
+        self.tell();
     }
 
     fn send(self: &Rc<Self>, said: &str, scope: usize) {
@@ -208,6 +329,8 @@ impl State {
         }
         self.messages.borrow_mut().push(Message::User(whole));
         self.chat.say(said);
+        self.shown.borrow_mut().push(Shown::Said(said.into()));
+        self.tell();
         self.rounds.set(0);
         self.busy.set(0);
         self.start();
@@ -298,8 +421,10 @@ impl State {
             return self.chat.fail(&fill(text("{service} did not answer this. Try asking in another way."), &[("service", &name(&self.account.borrow()))]), false);
         }
         let calls = reply.answer.calls.clone();
+        self.replied(&reply.answer.text);
         self.messages.borrow_mut().push(Message::Assistant(reply.answer));
         if reply.stop == Stop::Length {
+            self.tell();
             return self.chat.fail(text("The answer was too long and is not complete."), false);
         }
         self.chat.finish();
@@ -309,6 +434,7 @@ impl State {
             let waiting = match self.document.answer(&call) {
                 Ok(Answered::Proposal(proposal)) => {
                     self.chat.propose(&proposal);
+                    self.shown.borrow_mut().push(Shown::Proposal(proposal.clone()));
                     self.proposals.borrow_mut().insert(proposal.id.clone(), None);
                     Waiting::Proposal(call.id.clone(), proposal.id)
                 }
@@ -325,6 +451,9 @@ impl State {
         }
         if more {
             self.settle();
+        }
+        self.tell();
+        if more {
             self.rounds.set(self.rounds.get() + 1);
             if self.rounds.get() < ROUNDS {
                 self.start();
@@ -334,12 +463,20 @@ impl State {
         }
     }
 
+    fn replied(&self, text: &str) {
+        if !text.trim().is_empty() {
+            self.shown.borrow_mut().push(Shown::Reply(text.into()));
+        }
+    }
+
     fn stop(&self) {
         let said = self.partial.take();
         self.cut();
         self.chat.finish();
         if !said.trim().is_empty() {
+            self.replied(&said);
             self.messages.borrow_mut().push(Message::Assistant(Answer::new(&said)));
+            self.tell();
         }
     }
 
@@ -354,11 +491,13 @@ impl State {
     fn clear(&self) {
         self.cut();
         self.messages.take();
+        self.shown.take();
         self.sent.take();
         self.waiting.take();
         for (id, _) in self.proposals.take().into_iter().filter(|(_, decision)| decision.is_none()) {
             self.document.discard(&id);
         }
+        self.tell();
     }
 }
 
