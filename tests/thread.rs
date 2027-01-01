@@ -153,7 +153,13 @@ fn thread() {
         assert!(view.height() == line || shown.value() == 0.0, "primera línea cortada: {}", shown.value());
     }
     settle();
-    assert!(view.height() > line && view.vadjustment().unwrap().value() == 0.0);
+    let shown = view.vadjustment().unwrap();
+    assert!(view.height() > line && shown.value() == 0.0, "{line} {} {} {} {}", view.height(), shown.value(), shown.page_size(), shown.upper());
+    // Lo que ya no cabe sí se desplaza, hasta lo último.
+    view.buffer().set_text(&"A line\n".repeat(20));
+    view.scroll_mark_onscreen(&view.buffer().get_insert());
+    settle();
+    assert!(shown.value() > 0.0, "no se ve lo que se escribe");
     thread.write("");
 
     // Lo que se está escribiendo sigue ahí cuando llega otra respuesta.

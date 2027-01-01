@@ -537,6 +537,9 @@ impl Composer {
     }
 }
 
+/// Lo que crece el campo antes de tener que desplazarse.
+const TALLEST: i32 = 140;
+
 struct Writer {
     root: gtk::Box,
     view: gtk::TextView,
@@ -553,7 +556,7 @@ impl Writer {
             // Con la barra a la vista, una sola línea ocuparía el alto de la barra.
             .vscrollbar_policy(gtk::PolicyType::External)
             .propagate_natural_height(true)
-            .max_content_height(140)
+            .max_content_height(TALLEST)
             .hexpand(true)
             .build();
         // Al crecer el campo, GTK conserva un rato el alto visible de antes y desplaza el texto como si no
@@ -562,9 +565,8 @@ impl Writer {
             #[weak]
             view,
             move |shown| {
-                let height = f64::from(view.height());
-                if height > shown.page_size() && height >= shown.upper() {
-                    shown.configure(0.0, 0.0, shown.upper(), shown.step_increment(), shown.page_increment(), height);
+                if shown.value() > 0.0 && view.measure(gtk::Orientation::Vertical, view.width()).1 <= TALLEST {
+                    shown.set_value(0.0);
                 }
             }
         ));
