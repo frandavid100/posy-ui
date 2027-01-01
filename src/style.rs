@@ -55,8 +55,8 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-fields entry:dir(rtl) { padding-right: 9px; padding-left: 38px; }
 .posy-fields box > entry { padding-right: 9px; }
 .posy-fields box > entry:dir(rtl) { padding-left: 9px; }
-.posy-options { margin: 0 3px; }
-.posy-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
+.posy-search-options { margin: 0 3px; }
+.posy-search-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
 .posy-checks { padding: 8px; }
 .posy-chat { padding: 2px 10px 10px; }
 .posy-said { background: @accent_bg_color; color: @accent_fg_color; border-radius: 12px; padding: 7px 10px; margin-left: 28px; }

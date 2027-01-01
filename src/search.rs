@@ -111,7 +111,7 @@ impl Search {
             .tooltip_text(text("Search Options"))
             .halign(gtk::Align::End)
             .valign(gtk::Align::Center)
-            .css_classes(["flat", "posy-options"])
+            .css_classes(["flat", "posy-search-options"])
             .build();
         name(options.upcast_ref(), text("Search Options"));
         let field = gtk::Overlay::builder().child(&entry).build();
