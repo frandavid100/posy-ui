@@ -63,8 +63,7 @@ fn saving_from_several_threads_at_once_leaves_one_whole() {
     std::thread::scope(|scope| {
         for letter in b'a'..b'e' {
             let path = &path;
-            // Windows no deja cambiarlo justo mientras lo cambia otro: avisa, y vale.
-            scope.spawn(move || (0..20).for_each(|_| assert!(write(path, &[letter; 50_000]).is_ok() || cfg!(windows))));
+            scope.spawn(move || (0..20).for_each(|_| write(path, &[letter; 50_000]).unwrap()));
         }
     });
     let now = fs::read(&path).unwrap();

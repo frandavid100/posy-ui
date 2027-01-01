@@ -8,7 +8,10 @@ use std::{
     fs::{self, File, Metadata, OpenOptions},
     io::{self, ErrorKind, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Condvar, Mutex, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::SystemTime,
 };
 
@@ -54,6 +57,7 @@ pub fn write_or(path: &Path, bytes: &[u8], before_overwriting: impl FnOnce()) ->
     // Si aún no está, la carpeta de verdad: también ella puede ser un enlace.
     let inside = || Some(fs::canonicalize(path.parent()?).ok()?.join(path.file_name()?));
     let target = fs::canonicalize(path).ok().or_else(inside).unwrap_or_else(|| path.to_path_buf());
+    let _turn = Turn::wait(&target);
     // Un enlace que no se ha podido seguir hasta un archivo: se escribe a través de él.
     let link = fs::symlink_metadata(&target).is_ok_and(|m| m.is_symlink());
     let old = match fs::metadata(&target) {
@@ -86,6 +90,29 @@ pub fn write_or(path: &Path, bytes: &[u8], before_overwriting: impl FnOnce()) ->
         }
     }
     overwrite(&target, bytes, before_overwriting)
+}
+
+/// Dos hilos no guardan a la vez en el mismo archivo. En Windows, mientras uno lo cambia, el otro lo ve
+/// desaparecer. Lo demás no espera, que una carpeta de red puede tardar.
+struct Turn(PathBuf);
+
+static BUSY: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static FREE: Condvar = Condvar::new();
+
+impl Turn {
+    fn wait(target: &Path) -> Self {
+        let busy = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut busy = FREE.wait_while(busy, |busy| busy.iter().any(|path| path == target)).unwrap_or_else(PoisonError::into_inner);
+        busy.push(target.into());
+        Self(target.into())
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        BUSY.lock().unwrap_or_else(PoisonError::into_inner).retain(|path| *path != self.0);
+        FREE.notify_all();
+    }
 }
 
 enum Failure {
