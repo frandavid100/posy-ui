@@ -513,6 +513,27 @@ fn opened(sidebar: &Sidebar, root: &gtk::Widget) {
     assert_eq!(acts.take(), [Act::Go("a".into())]);
     assert!(label(root, "Maybe") && label(root, "Sheet1, B2") && !label(root, "Note") && !label(root, "End Comparison"));
     assert!(field().unwrap().has_focus());
+    // El foco sigue en la misma respuesta aunque cambien las fechas, se quite otra de antes o haya dos iguales.
+    let bubble = |text: &str| {
+        find(root, &|w| w.is_mapped() && w.downcast_ref::<gtk::Label>().is_some_and(|l| l.label() == text)).unwrap().ancestor(posy_ui::thread::Bubble::static_type()).unwrap()
+    };
+    let with = |date: &str, texts: &[&str]| {
+        let replies = texts.iter().map(|text| Reply { date: date.into(), ..reply(text) }).collect();
+        sidebar.review.set(vec![Finding { replies, ..comment.clone() }, note.clone()]);
+        settle();
+    };
+    bubble("No").grab_focus();
+    with("1 min", &["No", "Maybe"]);
+    assert!(bubble("No").has_focus(), "el foco se va con la fecha");
+    with("2 min", &["No", "Maybe", "No"]);
+    bubble("No").next_sibling().and_then(|w| w.next_sibling()).unwrap().grab_focus();
+    with("3 min", &["No", "Maybe", "No"]);
+    assert!(!bubble("No").has_focus() && bubble("Maybe").next_sibling().unwrap().has_focus(), "salta a la otra igual");
+    bubble("Maybe").grab_focus();
+    with("3 min", &["Maybe", "No"]);
+    assert!(bubble("Maybe").has_focus(), "el foco no sigue a la respuesta");
+    with("3 min", &["No"]);
+    assert!(field().unwrap().has_focus());
     // Llega otro hallazgo mientras se escribe, y se vuelve sin enviar.
     field().unwrap().buffer().set_text(" Yes ");
     sidebar.review.set(vec![Finding { id: "e".into(), kind: 1, title: "Error".into(), ..Default::default() }, comment.clone(), note.clone()]);
