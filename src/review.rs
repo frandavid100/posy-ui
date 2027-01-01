@@ -604,13 +604,20 @@ fn opens(finding: &Finding) -> bool {
 
 /// Lo que se ve de un comentario abierto.
 fn content(finding: &Finding) -> Content {
-    let message = |author: &String, date: &String, text: &String, own| Message { author: author.clone(), when: date.clone(), text: text.clone(), own, ..Default::default() };
-    let first = message(&finding.title, &finding.date, &finding.text, finding.own);
+    let message =
+        |id, author: &String, date: &String, text: &String, own| Message { id, author: author.clone(), when: date.clone(), text: text.clone(), own, ..Default::default() };
+    let first = message(finding.id.clone(), &finding.title, &finding.date, &finding.text, finding.own);
+    // Una respuesta se reconoce por quién la dice y qué dice, y no por su puesto: se puede quitar otra
+    // de antes. Si hay varias iguales, por su orden entre ellas. La fecha cambia sola, así que no cuenta.
+    let replies = finding.replies.iter().enumerate().map(|(i, reply)| {
+        let same = finding.replies[..i].iter().filter(|old| (&old.author, &old.text) == (&reply.author, &reply.text)).count();
+        message([&reply.author, &reply.text, &same.to_string()].map(String::as_str).join("\n"), &reply.author, &reply.date, &reply.text, reply.own)
+    });
     let resolves = |(key, _): &(&str, String)| [RESOLVE, REOPEN].contains(key);
     Content {
         title: finding.detail.clone(),
         place: String::new(),
-        messages: std::iter::once(first).chain(finding.replies.iter().map(|reply| message(&reply.author, &reply.date, &reply.text, reply.own))).collect(),
+        messages: std::iter::once(first).chain(replies).collect(),
         resolved: finding.more.iter().any(resolves).then_some(finding.resolved),
         more: finding.more.iter().filter(|entry| !resolves(entry)).cloned().collect(),
         hint: finding.can_reply.then(|| text("Reply").into()),

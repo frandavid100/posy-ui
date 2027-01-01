@@ -68,7 +68,8 @@ impl Header {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Message {
-    /// Lo que la app necesita para encontrarlo.
+    /// Lo que la app necesita para encontrarlo. No se puede repetir ni cambiar: con él, el foco sigue
+    /// en el mismo mensaje.
     pub id: String,
     pub author: String,
     /// La fecha en pocas letras, como la da [`crate::cards::ago`], y entera.
