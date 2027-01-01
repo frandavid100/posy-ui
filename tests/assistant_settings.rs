@@ -86,7 +86,7 @@ fn settings() {
     key.emit_by_name::<()>("apply", &[]);
     settle();
     assert!(!key.has_css_class("error") && !sees(&dialog, "does not accept this key"));
-    assert!(sees(&dialog, "The key could not be saved"));
+    assert!(sees(&dialog, "could not be saved in the system keyring"));
     let model: adw::ComboRow = row(&dialog, "Model").unwrap();
     model.set_selected(1);
     let other = |model: &str| Some((Service::Other, "good".to_string(), model.to_string()));
