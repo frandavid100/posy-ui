@@ -30,7 +30,7 @@ pub fn remember(recent: &[String], chosen: &str) -> Vec<String> {
 
 /// Abre el diálogo «Símbolos y emoji». Al elegir uno se cierra y llega a `chosen`.
 pub fn show(parent: &impl IsA<gtk::Widget>, recent: &[String], chosen: impl Fn(&str) + 'static) -> adw::Dialog {
-    let dialog = adw::Dialog::builder().title(text("Symbols and Emoji")).content_width(420).content_height(560).build();
+    let dialog = adw::Dialog::builder().title(text("Symbols and Emoji")).content_height(560).build();
     let choose: Rc<dyn Fn(&str)> = Rc::new(glib::clone!(
         #[weak]
         dialog,
@@ -42,12 +42,15 @@ pub fn show(parent: &impl IsA<gtk::Widget>, recent: &[String], chosen: impl Fn(&
     let content = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_top(12).margin_bottom(18).margin_start(18).margin_end(18).build();
     let fixed = groups().map(|(title, symbols)| (title, symbols.chars().map(String::from).collect::<Vec<_>>()));
     let recent = (!recent.is_empty()).then(|| (text("Recently Used"), recent.to_vec()));
+    // Todos los botones, igual de anchos: así los grupos tienen las mismas columnas, nueve o las que quepan.
+    let widths = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
     for (title, symbols) in recent.into_iter().chain(fixed) {
         content.append(&gtk::Label::builder().label(title).xalign(0.0).margin_top(6).css_classes(["heading"]).build());
-        let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(9).max_children_per_line(9).build();
+        let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(4).max_children_per_line(9).build();
         flow.update_property(&[gtk::accessible::Property::Label(title)]);
         for symbol in symbols {
             let button = gtk::Button::builder().label(&symbol).css_classes(["flat"]).build();
+            widths.add_widget(&button);
             let choose = choose.clone();
             button.connect_clicked(move |_| choose(&symbol));
             // El teclado va al botón, no a su hueco.
@@ -55,6 +58,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, recent: &[String], chosen: impl Fn(&
         }
         content.append(&flow);
     }
+    dialog.set_content_width(content.measure(gtk::Orientation::Horizontal, -1).1);
     let emoji = gtk::EmojiChooser::new();
     emoji.connect_emoji_picked(move |_, symbol| choose(symbol));
     let header = adw::HeaderBar::new();

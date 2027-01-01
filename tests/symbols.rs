@@ -21,4 +21,19 @@ fn a_symbol_is_chosen_and_the_dialog_closes() {
     settle();
     assert_eq!(*got.borrow(), "²");
     assert!(window.visible_dialog().is_none());
+
+    // En una ventana estrecha caben todos, en las mismas columnas.
+    let window = adw::Window::builder().default_width(360).default_height(600).build();
+    window.present();
+    let dialog = symbols::show(&window, &["☺".to_string()], |_| {});
+    settle();
+    let edges = |label: &str| {
+        let symbol = find(dialog.upcast_ref(), &|w| w.downcast_ref::<gtk::Button>().is_some_and(|b| b.label().as_deref() == Some(label))).unwrap();
+        let bounds = symbol.compute_bounds(&window).unwrap();
+        (bounds.x() as i32, (bounds.x() + bounds.width()) as i32)
+    };
+    assert_eq!(edges("☺").0, edges("«").0);
+    for symbol in "«»“”‘’„‹›".chars() {
+        assert!(edges(&symbol.to_string()).1 <= window.width(), "{symbol}");
+    }
 }

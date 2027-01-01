@@ -31,7 +31,13 @@ pub struct Outline {
 }
 
 type Run = RefCell<Option<Rc<dyn Fn(&str)>>>;
-type Menu = Rc<dyn Fn(&str, f64, f64) -> bool>;
+type Open = Box<dyn Fn(&str, f64, f64)>;
+
+/// Qué filas tienen menú, y cómo se abre.
+struct Menu {
+    has: Box<dyn Fn(&str) -> bool>,
+    open: Open,
+}
 
 struct State {
     filter: gtk::DropDown,
@@ -44,6 +50,7 @@ struct State {
     selected: RefCell<Option<String>>,
     filling: Cell<bool>,
     run: Run,
+    menu: RefCell<Option<Rc<Menu>>>,
 }
 
 impl Outline {
@@ -70,6 +77,7 @@ impl Outline {
             selected: RefCell::default(),
             filling: Cell::default(),
             run: RefCell::default(),
+            menu: RefCell::default(),
         });
         state.filter.connect_selected_notify(glib::clone!(
             #[weak]
@@ -127,29 +135,33 @@ impl Outline {
         self.state.run.replace(Some(Rc::new(run)));
     }
 
-    /// Con el botón derecho, una pulsación larga o la tecla Menú sobre una fila. Recibe su elemento y el
-    /// sitio, contado en `root`: el menú tiene que colgar de ahí, porque las filas se rehacen. Devuelve si
-    /// ese elemento tiene menú.
-    pub fn connect_menu(&self, run: impl Fn(&str, f64, f64) -> bool + 'static) {
-        let run: Menu = Rc::new(run);
+    /// Las filas que tienen menú, según `has`, llevan ⋮ a la derecha. También se abre con el botón derecho,
+    /// una pulsación larga o la tecla Menú. `open` recibe el elemento y el sitio, contado en `root`: el menú
+    /// tiene que colgar de ahí, porque las filas se rehacen. Al cerrarse, el foco vuelve a donde estaba.
+    pub fn connect_menu(&self, has: impl Fn(&str) -> bool + 'static, open: impl Fn(&str, f64, f64) + 'static) {
+        let first = self.state.menu.replace(Some(Rc::new(Menu { has: Box::new(has), open: Box::new(open) }))).is_none();
+        // Las filas que ya estén no tienen el botón.
+        rows::update(&self.state, vec![]);
+        self.state.rebuild();
+        if !first {
+            return;
+        }
+        let list = &self.state.list;
         let open = glib::clone!(
             #[weak(rename_to = state)]
             self.state,
-            #[weak(rename_to = root)]
-            self.root,
             #[upgrade_or]
             false,
             move |row: Option<gtk::ListBoxRow>, at: Option<(f64, f64)>| {
                 let Some(row) = row else { return false };
                 let Some(id) = state.rows.index(&row).and_then(|index| state.rows.with(index, |(item, _)| item.id.clone())) else { return false };
-                let (x, y) = at.unwrap_or((f64::from(row.width()) / 2.0, f64::from(row.height())));
-                // Con el ratón, el sitio viene contado en la lista; con el teclado, en la fila.
-                let from: &gtk::Widget = if at.is_some() { state.list.upcast_ref() } else { row.upcast_ref() };
-                let point = from.compute_point(&root, &gtk::graphene::Point::new(x as f32, y as f32));
-                point.is_some_and(|p| run(&id, f64::from(p.x()), f64::from(p.y())))
+                match at {
+                    // Con el ratón, el sitio viene contado en la lista; con el teclado, en la fila.
+                    Some((x, y)) => state.open_menu(&id, &state.list, x, y),
+                    None => state.open_menu(&id, &row, f64::from(row.width()) / 2.0, f64::from(row.height())),
+                }
             }
         );
-        let list = &self.state.list;
         let click = gtk::GestureClick::builder().button(gtk::gdk::BUTTON_SECONDARY).build();
         click.connect_pressed(glib::clone!(
             #[strong]
@@ -192,7 +204,54 @@ impl Outline {
     }
 }
 
+/// Lo que dice una fila al pasar el ratón taparía su menú.
+fn hold_tip(menu: &gtk::Popover, widget: &gtk::Widget) {
+    widget.set_has_tooltip(false);
+    let widget = widget.downgrade();
+    menu.connect_closed(move |_| {
+        if let Some(widget) = widget.upgrade() {
+            widget.set_has_tooltip(true);
+        }
+    });
+}
+
+/// GTK deja el foco en lo que rodea al menú, y con el teclado habría que volver a buscar la fila.
+fn return_focus(menu: &gtk::Popover, focus: &gtk::Widget) {
+    let focus = focus.downgrade();
+    menu.connect_closed(move |menu| {
+        let inside = menu.root().and_then(|window| window.focus()).is_some_and(|now| now.is_ancestor(menu));
+        if let Some(focus) = focus.upgrade().filter(|focus| inside && focus.is_mapped()) {
+            focus.grab_focus();
+        }
+    });
+}
+
 impl State {
+    fn has_menu(&self, id: &str) -> bool {
+        self.menu.borrow().as_ref().is_some_and(|menu| (menu.has)(id))
+    }
+
+    /// `x` e `y` se cuentan en `from`. Devuelve si tiene menú.
+    fn open_menu(&self, id: &str, from: &impl IsA<gtk::Widget>, x: f64, y: f64) -> bool {
+        // Copia: lo que se elija puede rehacer las filas.
+        let menu = self.menu.borrow().clone().filter(|menu| (menu.has)(id));
+        let (Some(menu), Some(root)) = (menu, self.list.parent()) else { return false };
+        let Some(at) = from.compute_point(&root, &gtk::graphene::Point::new(x as f32, y as f32)) else { return false };
+        let focus = root.root().and_then(|window| window.focus());
+        let under = if from.has_tooltip() { Some(from.clone().upcast()) } else { from.pick(x, y, gtk::PickFlags::DEFAULT) };
+        let tip = std::iter::successors(under, |widget| widget.parent()).find(|widget| widget.has_tooltip());
+        (menu.open)(id, f64::from(at.x()), f64::from(at.y()));
+        if let Some(popover) = root.last_child().and_downcast::<gtk::Popover>() {
+            if let Some(focus) = focus {
+                return_focus(&popover, &focus);
+            }
+            if let Some(tip) = tip {
+                hold_tip(&popover, &tip);
+            }
+        }
+        true
+    }
+
     fn rebuild(self: &Rc<Self>) {
         let items = self.items.borrow();
         let kind = self.filter.selected().checked_sub(1).filter(|_| self.filter.selected() != gtk::INVALID_LIST_POSITION).map(|k| k as usize);
@@ -264,6 +323,20 @@ impl State {
             label.add_css_class("heading");
         }
         line.append(&label);
+        if self.has_menu(&item.id) {
+            let tip = fill(text("Actions for “{name}”"), &[("name", &item.label)]);
+            let more = gtk::Button::builder().icon_name("view-more-symbolic").tooltip_text(&tip).valign(gtk::Align::Center).css_classes(["flat"]).build();
+            more.update_property(&[gtk::accessible::Property::Label(&tip), gtk::accessible::Property::HasPopup(true)]);
+            let id = item.id.clone();
+            more.connect_clicked(glib::clone!(
+                #[weak(rename_to = state)]
+                self,
+                move |more| {
+                    state.open_menu(&id, more, 0.0, f64::from(more.height()));
+                }
+            ));
+            line.append(&more);
+        }
         let row = gtk::ListBoxRow::builder().child(&line).build();
         row.update_property(&[gtk::accessible::Property::Label(&item.label)]);
         row
