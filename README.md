@@ -44,6 +44,8 @@ bar.append(&menu.button("stem-table-symbolic"));
 access::cycle_zones(&window, move || vec![documento(), panel.root.clone().upcast(), bar.root.clone(), header.clone().upcast()]);
 // Libadwaita lee el botón de un `AdwSplitButton` con el nombre de su flecha.
 access::name_split(&present, "Presentar", "Opciones para presentar");
+// Las filas con un número (`AdwSpinRow`), que libadwaita le esconde al lector. Una vez, al arrancar.
+access::show_spin_rows();
 // Algo que cambia lejos del foco.
 access::announce(&entry, "3 resultados");
 // Un lienzo que dice dónde se está (guardar `SpokenName` en el propio lienzo)

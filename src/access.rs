@@ -33,6 +33,17 @@ pub fn name_split(button: &adw::SplitButton, name: &str, list: &str) {
     }
 }
 
+/// Hace que el lector encuentre las filas con un número (`AdwSpinRow`). Se llama una vez, al arrancar
+/// la app y antes de crear ninguna. libadwaita las marca como decorativas, y Orca se pierde en ellas:
+/// calla el título del diálogo, el del grupo y el número nuevo al subirlo o bajarlo con las flechas.
+pub fn show_spin_rows() {
+    let class = glib::Class::<adw::SpinRow>::from_type(adw::SpinRow::static_type()).expect("libadwaita está en marcha");
+    // Es la clase y no cada fila, así que vale para todas. gtk-rs solo lo ofrece para clases propias.
+    unsafe {
+        gtk::ffi::gtk_widget_class_set_accessible_role(class.as_ref() as *const _ as *mut gtk::ffi::GtkWidgetClass, gtk::AccessibleRole::ListItem.into_glib());
+    }
+}
+
 /// F6 y Mayús+F6 pasan de una zona de la ventana a otra: documento, panel lateral, barra… Hace falta
 /// porque en el documento Tab ya sirve para otra cosa. `zones` da las zonas en orden, y se saltan las
 /// que no se vean o no tengan nada que enfocar.
