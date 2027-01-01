@@ -129,7 +129,7 @@ impl Outline {
 
     /// Con el botón derecho, una pulsación larga o la tecla Menú sobre una fila. Recibe su elemento y el
     /// sitio, contado en `root`: el menú tiene que colgar de ahí, porque las filas se rehacen. Devuelve si
-    /// ese elemento tiene menú.
+    /// ese elemento tiene menú. Al cerrarse, el foco vuelve a donde estaba.
     pub fn connect_menu(&self, run: impl Fn(&str, f64, f64) -> bool + 'static) {
         let run: Menu = Rc::new(run);
         let open = glib::clone!(
@@ -146,7 +146,12 @@ impl Outline {
                 // Con el ratón, el sitio viene contado en la lista; con el teclado, en la fila.
                 let from: &gtk::Widget = if at.is_some() { state.list.upcast_ref() } else { row.upcast_ref() };
                 let point = from.compute_point(&root, &gtk::graphene::Point::new(x as f32, y as f32));
-                point.is_some_and(|p| run(&id, f64::from(p.x()), f64::from(p.y())))
+                let focus = root.root().and_then(|window| window.focus());
+                let opened = point.is_some_and(|p| run(&id, f64::from(p.x()), f64::from(p.y())));
+                if let (true, Some(focus), Some(menu)) = (opened, focus, root.last_child().and_downcast::<gtk::Popover>()) {
+                    return_focus(&menu, &focus);
+                }
+                opened
             }
         );
         let list = &self.state.list;
@@ -190,6 +195,17 @@ impl Outline {
         ));
         list.add_controller(keys);
     }
+}
+
+/// GTK deja el foco en lo que rodea al menú, y con el teclado habría que volver a buscar la fila.
+fn return_focus(menu: &gtk::Popover, focus: &gtk::Widget) {
+    let focus = focus.downgrade();
+    menu.connect_closed(move |menu| {
+        let inside = menu.root().and_then(|window| window.focus()).is_some_and(|now| now.is_ancestor(menu));
+        if let Some(focus) = focus.upgrade().filter(|focus| inside && focus.is_mapped()) {
+            focus.grab_focus();
+        }
+    });
 }
 
 impl State {

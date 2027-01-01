@@ -316,9 +316,13 @@ fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
     list.emit_by_name::<()>("row-activated", &[&row]);
     assert_eq!(gone.borrow().last().unwrap(), "chart");
     let (menus, run) = log();
+    let menu = gtk::Popover::builder().child(&gtk::Button::with_label("Delete")).build();
+    menu.set_parent(&sidebar.outline.root);
+    let popover = menu.clone();
     sidebar.outline.connect_menu(move |id, x, y| {
         assert!(x > 0.0 && y > 0.0, "el menú sale donde está la fila");
         run(id.to_string());
+        popover.popup();
         true
     });
     let keys = list.observe_controllers();
@@ -328,6 +332,13 @@ fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
     assert!(!press(gtk::gdk::Key::a) && menus.borrow().is_empty());
     assert!(press(gtk::gdk::Key::Menu));
     assert_eq!(menus.borrow().last().unwrap(), "chart");
+    settle();
+    let focus = || row.root().and_then(|window| window.focus()).unwrap();
+    assert!(focus().is_ancestor(&menu));
+    menu.popdown();
+    settle();
+    assert_eq!(focus(), row, "al cerrarlo se sigue en la fila");
+    menu.unparent();
 }
 
 fn review(sidebar: &Sidebar, root: &gtk::Widget) {
