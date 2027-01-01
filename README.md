@@ -282,6 +282,7 @@ let sidebar = Sidebar::new("Hojas"); // el nombre de las miniaturas
 sidebar.header.pack_start(&search_button);
 sidebar.header.pack_end(&main_menu);
 sidebar.set_pages(&thumbnails);
+sidebar.set_pages_name("Diseños"); // si cambian de nombre un rato; después, el de antes
 sidebar.set_add(&new_sheet_button);
 sidebar.set_search(&search);
 sidebar.connect_view(move |view| search_button.set_active(view == View::Search));

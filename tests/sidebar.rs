@@ -55,6 +55,26 @@ fn sidebar() {
     reveal(&sidebar, &window);
     long(&sidebar, &window);
     title(&sidebar);
+    pages_name(&sidebar, &root);
+}
+
+/// Cambiar el nombre de las miniaturas no cambia de vista, ni en ellas ni en Estructura.
+fn pages_name(sidebar: &Sidebar, root: &gtk::Widget) {
+    for view in [View::Pages, View::Outline] {
+        sidebar.show(view);
+        settle();
+        let (views, run) = log();
+        sidebar.connect_view(run);
+        for name in ["Layouts", "Sheets"] {
+            sidebar.set_pages_name(name);
+            settle();
+            assert_eq!((sidebar.view(), views.borrow().len()), (view, 0));
+            let choice = find(root, &|w| w.is::<gtk::DropDown>() && w.is_mapped()).and_downcast::<gtk::DropDown>().unwrap();
+            let chosen = choice.selected_item().and_downcast::<gtk::StringObject>().unwrap();
+            assert_eq!(chosen.string(), if view == View::Pages { name } else { "Structure" });
+            assert_eq!(choice.model().unwrap().item(0).and_downcast::<gtk::StringObject>().unwrap().string(), name);
+        }
+    }
 }
 
 /// Una lista larga se llena poco a poco, y lo que no cambia sigue siendo la misma tarjeta.
