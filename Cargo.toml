@@ -32,6 +32,10 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [dev-dependencies]
 serde_json = "1"
 
+# Para mover el ratón de verdad en las pruebas de las pestañas.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+libloading = "0.8"
+
 [[test]]
 name = "conversation"
 required-features = ["ai"]
