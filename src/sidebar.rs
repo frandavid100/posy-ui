@@ -39,6 +39,9 @@ struct State {
     stack: gtk::Stack,
     title: gtk::Label,
     choice: gtk::DropDown,
+    names: gtk::StringList,
+    /// Se está cambiando un nombre: el desplegable puede perder un momento lo elegido.
+    naming: Cell<bool>,
     tabs: [gtk::ToggleButton; 2],
     footer: gtk::Stack,
     add: gtk::Box,
@@ -71,7 +74,8 @@ impl Sidebar {
         let outline = Outline::new();
         let review = Review::new();
 
-        let choice = gtk::DropDown::from_strings(&[pages, text("Structure")]);
+        let names = gtk::StringList::new(&[pages, text("Structure")]);
+        let choice = gtk::DropDown::new(Some(names.clone()), None::<gtk::Expression>);
         let column = || gtk::Box::new(gtk::Orientation::Vertical, 0);
         let (thumbnails, search) = (column(), column());
         let pages_page = column();
@@ -121,6 +125,8 @@ impl Sidebar {
             stack,
             title,
             choice,
+            names,
+            naming: Cell::default(),
             tabs,
             footer,
             add,
@@ -147,7 +153,7 @@ impl Sidebar {
             state,
             move |choice| {
                 let view = if choice.selected() == 0 { View::Pages } else { View::Outline };
-                if state.navigation.get() != view {
+                if !state.naming.get() && state.navigation.get() != view {
                     state.show(view);
                     // El desplegable usado se ha quedado en la otra vista.
                     if let Some(page) = state.stack.visible_child() {
@@ -166,6 +172,17 @@ impl Sidebar {
             access::one_stop(list);
         }
         fill(&self.state.pages, list);
+    }
+
+    /// Cambia el nombre de las miniaturas, como «Diseños» mientras se editan. Para volver, el de antes.
+    pub fn set_pages_name(&self, name: &str) {
+        let state = &self.state;
+        if state.names.string(0).as_deref() != Some(name) {
+            state.naming.set(true);
+            state.names.splice(0, 1, &[name]);
+            state.naming.set(false);
+            state.sync();
+        }
     }
 
     /// El botón de «Hoja nueva» o «Nueva diapositiva»: solo se ve con las miniaturas.
