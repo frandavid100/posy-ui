@@ -1,5 +1,5 @@
 //! El panel lateral de Stem, sin sus documentos; con `APP=petal`, el de Petal.
-//! `VISTA` elige lo que se ve al abrir: inicio, recientes, candado, hojas, estructura, revision, comparar, motivo o buscar.
+//! `VISTA` elige lo que se ve al abrir: inicio, recientes, candado, hojas, estructura, revision, comentario, nota, comparar, motivo o buscar.
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -99,6 +99,8 @@ fn build(app: &adw::Application) {
         }
         "estructura" => sidebar.show(View::Outline),
         "revision" => sidebar.show(View::Review),
+        "comentario" => drop(sidebar.reveal("c1")),
+        "nota" => drop(sidebar.reveal("n1")),
         "buscar" => {
             sidebar.show(View::Search);
             search.entry.set_text(&std::env::var("BUSCA").unwrap_or_default());
@@ -352,7 +354,7 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
         text: place("¿Ponemos aquí la foto del romero?", "¿Está incluido el abono de marzo?"),
         detail: place("Diapositiva 2", "Gastos, C5"),
         date: "Ayer".into(),
-        replies: vec![Reply { author: "Luis".into(), date: "Hoy".into(), text: "Sí, la añado.".into() }],
+        replies: vec![Reply { author: "Luis".into(), date: "Hoy".into(), text: "Sí, la añado.".into(), own: true }],
         can_reply: true,
         more: vec![("resolve", "Resolver".into()), ("delete", "Eliminar".into())],
         ..Default::default()
@@ -400,6 +402,15 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
     } else {
         vec![
             comment,
+            Finding {
+                id: "n1".into(),
+                title: "Nota".into(),
+                text: "El precio es por saco, no por kilo.".into(),
+                detail: "Gastos, B7".into(),
+                opens: true,
+                more: vec![("edit", "Editar nota…".into()), ("delete", "Eliminar".into())],
+                ..Default::default()
+            },
             Finding { id: "e1".into(), kind: 1, title: "#¡DIV/0!".into(), text: "La fórmula divide entre cero".into(), detail: "Cosecha, D7".into(), ..Default::default() },
             Finding { id: "e2".into(), kind: 1, title: "#¿NOMBRE?".into(), text: "No existe el nombre «Presupuest»".into(), detail: "Gastos, E2".into(), ..Default::default() },
         ]
@@ -419,10 +430,10 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
             }
             Act::Reply(id, text) => {
                 if let Some(f) = findings.iter_mut().find(|f| f.id == id) {
-                    f.replies.push(Reply { author: "Tú".into(), date: "Ahora".into(), text });
+                    f.replies.push(Reply { author: "Tú".into(), date: "Ahora".into(), text, own: true });
                 }
             }
-            Act::Do(id, "resolve") => findings.iter_mut().filter(|f| f.id == id).for_each(|f| f.resolved = true),
+            Act::Do(id, what @ ("resolve" | "reopen")) => findings.iter_mut().filter(|f| f.id == id).for_each(|f| f.resolved = what == "resolve"),
             Act::All(_) => {
                 findings.retain(|f| !f.problem.is_empty());
                 if findings.is_empty() {

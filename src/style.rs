@@ -43,12 +43,11 @@ button.posy-discard:hover { background: mix(@window_bg_color, @window_fg_color, 
 .posy-outline > row { padding: 0 6px; min-height: 34px; }
 button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-cards { padding: 2px 6px 8px; }
-.posy-finding { background: alpha(@window_fg_color, 0.05); border-radius: 12px; padding: 6px; }
-.posy-finding.resolved .posy-go, .posy-finding.resolved .posy-reply { opacity: 0.6; }
+.posy-finding { background: alpha(@window_fg_color, 0.08); border-radius: 12px; padding: 6px; }
+.posy-finding.resolved .posy-go { opacity: 0.6; }
 .posy-finding.deciding { padding: 6px 0 0; }
 .posy-finding.deciding > :not(.posy-options) { margin: 0 6px 2px; }
 .posy-go { padding: 4px; font-weight: normal; border-radius: 6px; }
-.posy-reply, .posy-composer { padding: 4px; }
 .posy-all { padding: 0 6px 8px; }
 .posy-compared { padding: 2px 10px 6px; }
 .posy-empty { padding: 24px 12px; }
