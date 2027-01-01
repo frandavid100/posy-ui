@@ -1,0 +1,84 @@
+{
+ "leaf": {
+  "mejor": {
+   "memoria": "0.1.0-beta.3",
+   "velocidad": "0.1.0-beta.3"
+  },
+  "variacion": {
+   "memoria": 1.3,
+   "abrir_app": 5.7,
+   "abrir_archivo": 5.8,
+   "escribir": 23.3,
+   "velocidad": 10.5,
+   "documentos": {
+    "01-blank.docx": 2.5,
+    "02-letter.docx": 2.7,
+    "03-class-project.docx": 2,
+    "04-novel.docx": 2,
+    "04-novel.odt": 2.3,
+    "05-thesis.docx": 2,
+    "05-thesis.odt": 2,
+    "06-brochure.docx": 2.1,
+    "07-long-table.docx": 2,
+    "08-reviewed-contract.docx": 2.3,
+    "09-shapes.docx": 2.6,
+    "10-languages.docx": 2,
+    "11-word-manual.docx": 2
+   }
+  }
+ },
+ "petal": {
+  "mejor": {
+   "memoria": "0.1.0-beta.2",
+   "velocidad": "0.1.0-beta.2"
+  },
+  "variacion": {
+   "memoria": 3.3,
+   "abrir_app": 19.9,
+   "abrir_archivo": 8.4,
+   "escribir": 5.0,
+   "velocidad": 9.2,
+   "documentos": {
+    "01-blank.pptx": 2,
+    "02-class-talk.pptx": 2.1,
+    "03-text-100-slides.pptx": 2.0,
+    "04-photos.pptx": 20.0,
+    "05-charts-and-tables.pptx": 2.4,
+    "06-shapes.pptx": 4.0,
+    "07-animations.pptx": 3.2,
+    "08-template.pptx": 3.4,
+    "09-speaker-notes.pptx": 3.4,
+    "10-languages.pptx": 16.3,
+    "11-powerpoint-talk.pptx": 9.9
+   }
+  }
+ },
+ "stem": {
+  "mejor": {
+   "memoria": "0.1.0-alpha.9",
+   "velocidad": "0.1.0-alpha.9"
+  },
+  "variacion": {
+   "memoria": 1,
+   "abrir_app": 5,
+   "abrir_archivo": 5,
+   "escribir": 13.8,
+   "velocidad": 5.2,
+   "documentos": {
+    "01-blank.xlsx": 2.1,
+    "02-budget.xlsx": 2,
+    "03-class-marks.xlsx": 2,
+    "04-many-rows.ods": 2,
+    "04-many-rows.xlsx": 3.7,
+    "05-chained-formulas.xlsx": 3.9,
+    "06-linked-sheets.ods": 3.5,
+    "06-linked-sheets.xlsx": 3.0,
+    "07-charts.xlsx": 2,
+    "08-pivot-and-filters.xlsx": 2,
+    "09-formatting.xlsx": 2,
+    "10-big-list.csv": 2,
+    "11-excel-checklist.xlsx": 2
+   }
+  }
+ }
+}
