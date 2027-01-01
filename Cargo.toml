@@ -1,5 +1,5 @@
 [workspace]
-members = ["ai"]
+members = ["ai", "disk"]
 
 [package]
 name = "posy-ui"
@@ -16,6 +16,7 @@ ai = ["dep:posy-ai", "dep:futures-channel", "dep:futures-util"]
 
 [dependencies]
 posy-ai = { path = "ai", optional = true }
+posy-disk = { path = "disk" }
 # Los que ya usa glib.
 futures-channel = { version = "0.3", optional = true }
 futures-util = { version = "0.3", default-features = false, optional = true }
