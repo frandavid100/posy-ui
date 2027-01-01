@@ -7,6 +7,7 @@ use std::{
 use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{
+    cards,
     i18n::{fill, text},
     keys,
     rows::{self, List, Rows},
@@ -418,14 +419,11 @@ impl State {
             card.append(&self.composer(&finding.id, &buffer));
         }
         if deciding {
-            // Como en las correcciones de Leaf: se reparten la línea.
-            let line = gtk::Box::builder().spacing(6).homogeneous(true).css_classes(["posy-acts"]).build();
-            for (key, name) in &finding.actions {
-                let button = gtk::Button::builder().label(name).can_shrink(true).build();
-                self.connect(&button, Act::Do(finding.id.clone(), key));
-                line.append(&button);
+            card.add_css_class("deciding");
+            let names: Vec<&str> = finding.actions.iter().map(|(_, name)| name.as_str()).collect();
+            for (button, (key, _)) in cards::options(&card, &names).iter().zip(&finding.actions) {
+                self.connect(button, Act::Do(finding.id.clone(), key));
             }
-            card.append(&line);
         }
         card
     }
