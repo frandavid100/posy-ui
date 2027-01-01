@@ -8,6 +8,7 @@ use std::{
 use gtk::{glib, prelude::*};
 
 use crate::{
+    access,
     i18n::{fill, text},
     rows::{self, List, Rows},
     style,
@@ -54,6 +55,7 @@ impl Outline {
         choices.append(&filter);
         let list = gtk::ListBox::builder().css_classes(["navigation-sidebar", "posy-outline"]).build();
         list.update_property(&[gtk::accessible::Property::Label(text("Structure"))]);
+        access::one_stop(&list);
         let empty = style::empty(text("Nothing to Show"), text("The document has no elements of this type."));
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         root.append(&choices);

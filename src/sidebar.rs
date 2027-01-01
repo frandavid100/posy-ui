@@ -10,7 +10,7 @@ use std::{
 use adw::prelude::*;
 use gtk::glib;
 
-use crate::{i18n::text, icons, outline::Outline, review::Review, start::Start, style};
+use crate::{access, i18n::text, icons, outline::Outline, review::Review, start::Start, style};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -162,6 +162,9 @@ impl Sidebar {
 
     /// La lista de miniaturas. El panel la desplaza: no hace falta otra zona de desplazamiento.
     pub fn set_pages(&self, list: &impl IsA<gtk::Widget>) {
+        if let Some(list) = list.dynamic_cast_ref::<gtk::ListBox>() {
+            access::one_stop(list);
+        }
         fill(&self.state.pages, list);
     }
 

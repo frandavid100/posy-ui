@@ -1,5 +1,6 @@
 //! Piezas de interfaz comunes a Leaf, Stem y Petal. El diseño de referencia es el de Leaf.
 pub mod about;
+pub mod access;
 pub mod bar;
 mod customize;
 pub mod dialogs;
