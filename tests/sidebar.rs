@@ -434,6 +434,20 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.review.set_filter(Some(1));
     settle();
     assert!(label(root, "No Errors") && !label(root, "Ana"));
+
+    // El filtro sigue si solo cambian los textos de un tipo, y `show_kind` no lo cierra si se ve todo.
+    sidebar.review.set(vec![]);
+    sidebar.review.set_filter(Some(1));
+    sidebar.review.set_kinds(vec![kind("Comments", "No Comments"), kind("Errors", "Checking…")]);
+    settle();
+    assert!(label(root, "Checking…"));
+    sidebar.review.show_kind(0);
+    settle();
+    assert!(label(root, "No Comments"));
+    sidebar.review.set_filter(None);
+    sidebar.review.show_kind(1);
+    settle();
+    assert!(label(root, "Nothing to Review"));
 }
 
 #[test]

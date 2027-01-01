@@ -203,7 +203,7 @@ impl Review {
         self.state.filter.set_selected(kind.map_or(0, |k| k as u32 + 1));
     }
 
-    /// Abre el filtro a un tipo, si no se ve: con «Todos» no cambia nada.
+    /// Pasa el filtro a ese tipo, salvo que esté en «Todo», donde ya se ve.
     pub fn show_kind(&self, kind: usize) {
         if !matches!(self.state.filter.selected(), 0 | gtk::INVALID_LIST_POSITION) {
             self.set_filter(Some(kind));
