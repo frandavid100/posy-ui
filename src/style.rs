@@ -58,6 +58,21 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-options { margin: 0 3px; }
 .posy-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
 .posy-checks { padding: 8px; }
+.posy-chat { padding: 2px 10px 10px; }
+.posy-said { background: alpha(@window_fg_color, 0.1); border-radius: 12px; padding: 7px 10px; margin-left: 28px; }
+.posy-said:dir(rtl) { margin-left: 0; margin-right: 28px; }
+.posy-chat .posy-finding { margin: 0 -4px; }
+.posy-decided { padding: 4px; }
+.posy-code { background: alpha(@window_fg_color, 0.07); border-radius: 6px; padding: 6px 8px; }
+.posy-cell { padding: 4px 6px 4px 0; }
+.posy-cell:dir(rtl) { padding: 4px 0 4px 6px; }
+.posy-rule { border-top: 1px solid alpha(@window_fg_color, 0.15); }
+.posy-write { padding: 6px; }
+.posy-write .posy-field { background: alpha(@window_fg_color, 0.07); border-radius: 10px; }
+.posy-write .posy-field:focus-within { outline: 2px solid alpha(@accent_color, 0.5); outline-offset: -2px; }
+.posy-write textview, .posy-write textview > text { background: transparent; }
+.posy-write button { min-width: 28px; min-height: 28px; padding: 0; margin: 4px; }
+.posy-ideas { padding: 0 10px 10px; }
 .posy-group { padding: 8px 14px 2px; }
 button.posy-replace { min-width: 24px; min-height: 24px; padding: 0; }
 .posy-fields button.posy-replace { min-width: 32px; min-height: 32px; }

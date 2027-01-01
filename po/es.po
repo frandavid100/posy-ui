@@ -326,3 +326,33 @@ msgstr "Tus cambios no se están guardando: {e}"
 
 msgid "The file is no longer in its folder."
 msgstr "El archivo ya no está en su carpeta."
+
+msgid "Assistant"
+msgstr "Asistente"
+
+msgid "What the Assistant Reads"
+msgstr "Lo que lee el asistente"
+
+msgid "New Conversation"
+msgstr "Conversación nueva"
+
+msgid "Try Again"
+msgstr "Reintentar"
+
+msgid "Accept"
+msgstr "Aceptar"
+
+msgid "Accepted"
+msgstr "Aceptado"
+
+msgid "Discarded"
+msgstr "Descartado"
+
+msgid "The document has changed"
+msgstr "El documento ha cambiado"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Send"
+msgstr "Enviar"
