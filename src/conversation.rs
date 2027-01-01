@@ -118,6 +118,16 @@ impl Conversation {
         state.notice();
     }
 
+    /// Envía algo escrito fuera de la conversación, como lo que la empieza.
+    pub fn ask(&self, said: &str) {
+        self.state.send(said, 0);
+    }
+
+    /// Las respuestas que ha dado el modelo.
+    pub fn replies(&self) -> usize {
+        self.state.messages.borrow().iter().filter(|one| matches!(one, Message::Assistant(answer) if !answer.text.trim().is_empty())).count()
+    }
+
     /// Lo que pasa con un cambio sin usar el panel: se acepta en el documento, se deshace (`None`) o
     /// deja de valer.
     pub fn decide(&self, id: &str, decision: Option<Decision>) {
