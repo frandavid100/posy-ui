@@ -58,7 +58,9 @@ fn assistant() {
     sidebar.show(View::Assistant);
     settle();
     assert_eq!(sidebar.view(), View::Assistant);
-    assert!(window.width() <= 240, "ensancha el panel: {}", window.width());
+    // No el ancho de la ventana: cada versión de libadwaita le pone su mínimo.
+    let narrowest = sidebar.root.measure(gtk::Orientation::Horizontal, -1).0;
+    assert!(narrowest <= 240, "ensancha el panel: {narrowest}");
     assert!(read(&chat.root).contains("What you send goes to Example."));
 
     // Enviar.
