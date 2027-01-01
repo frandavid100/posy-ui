@@ -7,8 +7,8 @@ Las versiones que se comparan se miden en la misma ejecución y por turnos, para
 sistema de prueba no se confunda con un cambio de la app. Salida: 0 bien, 3 alguna sube más del tope, 1 error."""
 import argparse, datetime, glob, hashlib, json, os, re, shutil, statistics as S, subprocess, sys, time
 AQUI=os.path.dirname(os.path.abspath(__file__)); TOPE=5; GH="https://github.com/frandavid100/"
-# Los documentos de prueba (26 MB) no están en main: se bajan de un commit de la PR 3.
-PAQUETE=("documentos-consumo-1","https://raw.githubusercontent.com/frandavid100/posy-ui/7dccfd36684c468d9ea780e65fb5f2be8c6b8fe2/tools/consumo/documentos-consumo-1.zip","4a5f18a472f9396f7c8fedef52dc43b9843afd24bfca5bbea6940f107daf9aa6")
+# Los documentos de prueba (52 MB) no están en main: se bajan de un commit de la PR 4.
+PAQUETE=("documentos-consumo-2","https://raw.githubusercontent.com/frandavid100/posy-ui/1f702ad8613765a504b98166dabb7f0e8c85d703/tools/consumo/documentos-consumo-2.zip","6cfaca7d4b771295ce4e14a756113ad9c84f1dc9d59e6e82f6337b5c70ac3d77")
 APPS=("leaf","stem","petal")
 IMG="posy-vigilar"
 DOCKER='''FROM ubuntu:26.10
