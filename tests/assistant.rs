@@ -25,6 +25,11 @@ fn tip(root: &impl IsA<gtk::Widget>, text: &str) -> Option<gtk::Button> {
     find(root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::Button>() && w.tooltip_text().is_some_and(|t| t == text)).and_downcast()
 }
 
+/// La de un cambio sin contestar: las demás están ocultas.
+fn option(root: &gtk::Box, text: &str) -> gtk::Button {
+    find(root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::Button>() && w.first_child().and_downcast::<gtk::Label>().is_some_and(|l| l.label() == text)).and_downcast().unwrap()
+}
+
 #[test]
 fn assistant() {
     unsafe { std::env::set_var("LANGUAGE", "en") };
@@ -102,13 +107,22 @@ fn assistant() {
         chat.propose(&Proposal { id: id.into(), title: format!("New text {id}"), text: "<Better> & shorter".into(), detail: "Page 1".into() });
     }
     settle();
+    let at_end = || end.value() + end.page_size() >= end.upper() - 1.0;
+    assert!(at_end(), "el cambio propuesto queda fuera de la vista");
+    // Quien sube a leer se queda donde está.
+    end.set_value(end.value() - 200.0);
+    let there = end.value();
+    chat.start();
+    chat.append("More");
+    chat.finish();
+    settle();
+    assert_eq!(end.value(), there);
+    end.set_value(end.upper());
     tip(&chat.root, "Go to This Place").unwrap().emit_clicked();
     button(&chat.root, "Accept").unwrap().emit_clicked();
     chat.decide("a", Some(Decision::Accepted));
     settle();
-    let discard = find(chat.root.upcast_ref(), &|w| w.is_mapped() && w.downcast_ref::<gtk::Button>().is_some_and(|b| b.label().is_some_and(|l| l == "Discard")))
-        .and_downcast::<gtk::Button>()
-        .unwrap();
+    let discard = option(&chat.root, "Discard");
     discard.grab_focus();
     discard.emit_clicked();
     chat.decide("b", Some(Decision::Outdated));

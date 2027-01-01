@@ -220,7 +220,7 @@ impl Assistant {
         let state = &self.state;
         state.finish();
         state.clear_problem();
-        let place = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        let place = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).halign(gtk::Align::Start).css_classes(["posy-answer"]).build();
         place.append(&state.spinner);
         state.add(&place);
         state.reply.replace(Some((place, String::new())));
@@ -272,7 +272,7 @@ impl Assistant {
     /// Un cambio en el documento, con sus dos botones. La app ya lo enseña allí.
     pub fn propose(&self, proposal: &Proposal) {
         let state = &self.state;
-        let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["posy-finding"]).build();
+        let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-proposal"]).build();
         let body = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         head.append(&gtk::Image::builder().icon_name("document-edit-symbolic").valign(gtk::Align::Start).margin_top(2).build());
@@ -287,9 +287,10 @@ impl Assistant {
         go.update_property(&[gtk::accessible::Property::Label(&[proposal.title.as_str(), &proposal.text, &proposal.detail].join(". "))]);
         state.on_click(&go, Act::Go(proposal.id.clone()));
         card.append(&go);
-        let line = gtk::Box::builder().spacing(6).css_classes(["posy-acts"]).build();
-        for (name, act) in [(text("Accept"), Act::Accept(proposal.id.clone())), (text("Discard"), Act::Discard(proposal.id.clone()))] {
-            let button = gtk::Button::builder().label(name).can_shrink(true).build();
+        // Una debajo de otra: en el ancho del panel no caben en fila en todos los idiomas.
+        let line = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-options"]).build();
+        for (name, class, act) in [(text("Accept"), "suggested", Act::Accept(proposal.id.clone())), (text("Discard"), "plain", Act::Discard(proposal.id.clone()))] {
+            let button = gtk::Button::builder().child(&words(name, &[])).css_classes(["flat", class]).build();
             state.on_click(&button, act);
             line.append(&button);
         }
@@ -368,21 +369,38 @@ impl State {
             }
         ));
         self.view.add_controller(keys);
+        // Al llegar texto, el final se aleja antes de que se pueda seguir. Solo deja de seguirlo quien sube.
         let end = self.scroll.vadjustment();
+        let last = Cell::new(0.0);
         end.connect_value_changed(glib::clone!(
             #[weak(rename_to = state)]
             self,
-            move |end| state.following.set(end.value() + end.page_size() >= end.upper() - 24.0)
-        ));
-        end.connect_upper_notify(glib::clone!(
-            #[weak(rename_to = state)]
-            self,
             move |end| {
-                if state.following.get() {
-                    end.set_value(end.upper() - end.page_size());
+                let value = end.value();
+                if value + end.page_size() >= end.upper() - 24.0 {
+                    state.following.set(true);
+                } else if value < last.get() {
+                    state.following.set(false);
                 }
+                last.set(value);
             }
         ));
+        for what in ["upper", "page-size"] {
+            end.connect_notify_local(
+                Some(what),
+                glib::clone!(
+                    #[weak(rename_to = state)]
+                    self,
+                    move |end, _| {
+                        if state.following.get() {
+                            // Después: esto llega mientras se coloca la conversación, y lo de ahora no se vería.
+                            let end = end.clone();
+                            glib::idle_add_local_once(move || end.set_value(end.upper() - end.page_size()));
+                        }
+                    }
+                ),
+            );
+        }
     }
 
     fn scope(&self) -> usize {
@@ -454,6 +472,7 @@ impl State {
     fn draw(&self) {
         self.drawing.set(false);
         if let Some((place, text)) = self.reply.borrow().as_ref().filter(|(_, text)| !text.trim().is_empty()) {
+            place.set_halign(gtk::Align::Fill);
             markdown::show(place, text);
         }
     }

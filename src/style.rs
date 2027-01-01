@@ -59,9 +59,18 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
 .posy-checks { padding: 8px; }
 .posy-chat { padding: 2px 10px 10px; }
-.posy-said { background: alpha(@window_fg_color, 0.1); border-radius: 12px; padding: 7px 10px; margin-left: 28px; }
+.posy-said { background: @accent_bg_color; color: @accent_fg_color; border-radius: 12px; padding: 7px 10px; margin-left: 28px; }
+.posy-said selection { background: alpha(@accent_fg_color, 0.3); color: @accent_fg_color; }
+.posy-answer { background: alpha(@window_fg_color, 0.08); border-radius: 12px; padding: 7px 10px; margin-right: 14px; }
+.posy-answer:dir(rtl) { margin-right: 0; margin-left: 14px; }
 .posy-said:dir(rtl) { margin-left: 0; margin-right: 28px; }
-.posy-chat .posy-finding { margin: 0 -4px; }
+.posy-chat .posy-finding { border-radius: 12px; }
+.posy-proposal { background: @card_bg_color; color: @card_fg_color; border-radius: 12px; box-shadow: 0 0 0 1px alpha(@window_fg_color, 0.12); }
+.posy-proposal .posy-go { border-radius: 12px 12px 0 0; padding: 9px 10px; }
+.posy-proposal .posy-decided { padding: 0 10px 9px; }
+.posy-options button { border-radius: 0; border-top: 1px solid alpha(@window_fg_color, 0.12); padding: 8px 10px; min-height: 20px; }
+.posy-options button:last-child { border-radius: 0 0 12px 12px; }
+.posy-options button.suggested { color: @accent_color; }
 .posy-decided { padding: 4px; }
 .posy-code { background: alpha(@window_fg_color, 0.07); border-radius: 6px; padding: 6px 8px; }
 .posy-cell { padding: 4px 6px 4px 0; }

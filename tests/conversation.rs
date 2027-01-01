@@ -108,6 +108,11 @@ fn sees(chat: &Assistant, text: &str) -> bool {
     find(chat.root.upcast_ref(), &|w| w.is_mapped() && w.downcast_ref::<gtk::Label>().is_some_and(|l| l.text().contains(text))).is_some()
 }
 
+/// La de un cambio sin contestar: las demás están ocultas.
+fn option(root: &gtk::Box, text: &str) -> gtk::Button {
+    find(root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::Button>() && w.first_child().and_downcast::<gtk::Label>().is_some_and(|l| l.label() == text)).and_downcast().unwrap()
+}
+
 #[test]
 fn conversation() {
     unsafe { std::env::set_var("LANGUAGE", "en") };
@@ -153,10 +158,7 @@ fn conversation() {
     // Nada sigue hasta la próxima pregunta, que lleva lo que se ha decidido.
     assert!(sees(&chat, "New a") && sees(&chat, "New old"));
     for _ in 0..2 {
-        find(chat.root.upcast_ref(), &|w| w.is_mapped() && w.downcast_ref::<gtk::Button>().is_some_and(|b| b.label().is_some_and(|l| l == "Accept")))
-            .and_downcast::<gtk::Button>()
-            .unwrap()
-            .emit_clicked();
+        option(&chat.root, "Accept").emit_clicked();
     }
     assert_eq!(log.take(), ["accept a", "accept old", "discard old"]);
     assert!(sees(&chat, "Accepted") && sees(&chat, "The document has changed"));
