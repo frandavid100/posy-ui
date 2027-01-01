@@ -43,12 +43,11 @@ button.posy-discard:hover { background: mix(@window_bg_color, @window_fg_color, 
 .posy-outline > row { padding: 0 6px; min-height: 34px; }
 button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-cards { padding: 2px 6px 8px; }
-.posy-finding { background: alpha(@window_fg_color, 0.05); border-radius: 12px; padding: 6px; }
-.posy-finding.resolved .posy-go, .posy-finding.resolved .posy-reply { opacity: 0.6; }
+.posy-finding { background: alpha(@window_fg_color, 0.08); border-radius: 12px; padding: 6px; }
+.posy-finding.resolved .posy-go { opacity: 0.6; }
 .posy-finding.deciding { padding: 6px 0 0; }
 .posy-finding.deciding > :not(.posy-options) { margin: 0 6px 2px; }
 .posy-go { padding: 4px; font-weight: normal; border-radius: 6px; }
-.posy-reply, .posy-composer { padding: 4px; }
 .posy-all { padding: 0 6px 8px; }
 .posy-compared { padding: 2px 10px 6px; }
 .posy-empty { padding: 24px 12px; }
@@ -72,6 +71,11 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-options button { border-radius: 0; border-top: 1px solid alpha(@window_fg_color, 0.12); padding: 8px 10px; min-height: 20px; }
 .posy-options button:last-child { border-radius: 0 0 12px 12px; }
 .posy-options button.suggested { color: @accent_color; }
+.posy-proposal > .posy-go:only-child { border-radius: 12px; }
+.posy-proposal.selected { background: alpha(@window_fg_color, 0.14); }
+.posy-proposal.resolved .posy-go { opacity: 0.6; }
+.posy-head { padding: 0 6px 4px; }
+.posy-place { padding: 2px 6px; font-weight: normal; min-width: 0; }
 .posy-decided { padding: 4px; }
 .posy-code { background: alpha(@window_fg_color, 0.07); border-radius: 6px; padding: 6px 8px; }
 .posy-cell { padding: 4px 6px 4px 0; }

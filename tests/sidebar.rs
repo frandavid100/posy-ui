@@ -7,7 +7,7 @@ use gtk::{gdk, glib, prelude::*};
 use posy_ui::{
     Sidebar, View,
     outline::Item,
-    review::{Act, Finding, Kind},
+    review::{Act, Finding, Kind, Reply},
     start::{self, Card, Choice},
     thumbnails,
 };
@@ -367,7 +367,7 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     let (acts, run) = log();
     sidebar.review.connect_act(run);
     sidebar.review.set_can_compare(true);
-    let comment = Finding { id: "c".into(), title: "Ana".into(), can_reply: true, actions: vec![("fix", "Fix".into())], ..Default::default() };
+    let comment = Finding { id: "c".into(), title: "Ana".into(), actions: vec![("fix", "Fix".into())], ..Default::default() };
     sidebar.review.set(vec![comment.clone()]);
     settle();
     tip(root, "Go to This Place").emit_clicked();
@@ -413,22 +413,8 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.review.set(vec![comment.clone()]);
     settle();
 
-    button(root, "Reply").unwrap().emit_clicked();
-    settle();
-    let view = || find(root, &|w| w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>();
-    assert!(view().unwrap().has_focus());
-    view().unwrap().buffer().set_text(" Yes ");
-    // Llega otro hallazgo mientras se escribe.
-    sidebar.review.set(vec![Finding { id: "e".into(), kind: 1, title: "Error".into(), ..Default::default() }, comment.clone()]);
-    settle();
-    let buffer = view().expect("la respuesta a medias sigue ahí").buffer();
-    assert_eq!(buffer.text(&buffer.start_iter(), &buffer.end_iter(), true), " Yes ");
-    let send = find(root, &|w| w.has_css_class("suggested-action")).and_downcast::<gtk::Button>().unwrap();
-    assert!(send.is_sensitive());
-    send.emit_clicked();
-    assert_eq!(acts.take(), [Act::Reply("c".into(), "Yes".into())]);
-    settle();
-    assert!(view().is_none());
+    opened(sidebar, root);
+    sidebar.review.connect_act(|_| {});
 
     sidebar.review.set(vec![comment]);
     sidebar.review.set_filter(Some(1));
@@ -448,6 +434,78 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     sidebar.review.show_kind(1);
     settle();
     assert!(label(root, "Nothing to Review"));
+}
+
+/// Un comentario se abre a todo el panel, y su respuesta a medias lo espera.
+fn opened(sidebar: &Sidebar, root: &gtk::Widget) {
+    let (acts, run) = log();
+    sidebar.review.connect_act(run);
+    let reply = |text: &str| Reply { author: "Luis".into(), text: text.into(), ..Default::default() };
+    let comment = Finding {
+        id: "a".into(),
+        title: "Ana".into(),
+        text: "Seeds?".into(),
+        detail: "Sheet1, B2".into(),
+        can_reply: true,
+        replies: vec![reply("No"), reply("Maybe")],
+        more: vec![("resolve", "Resolve".into()), ("delete", "Delete".into())],
+        ..Default::default()
+    };
+    let note = Finding { id: "b".into(), title: "Note".into(), text: "Per bag".into(), opens: true, more: vec![("edit", "Edit".into())], ..Default::default() };
+    sidebar.review.set(vec![comment.clone(), note.clone()]);
+    settle();
+    let card = |title: &str| {
+        let title = find(root, &|w| w.is_mapped() && w.downcast_ref::<gtk::Label>().is_some_and(|l| l.label() == title)).unwrap();
+        title.ancestor(gtk::Button::static_type()).and_downcast::<gtk::Button>().unwrap()
+    };
+    let field = || find(root, &|w| w.is_mapped() && w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>();
+    let said = || field().map(|view| view.buffer()).map(|b| b.text(&b.start_iter(), &b.end_iter(), true).to_string());
+    assert!(label(root, "2 replies") && !label(root, "Maybe") && field().is_none());
+    card("Ana").emit_clicked();
+    settle();
+    assert_eq!(acts.take(), [Act::Go("a".into())]);
+    assert!(label(root, "Maybe") && label(root, "Sheet1, B2") && !label(root, "Note") && !label(root, "End Comparison"));
+    assert!(field().unwrap().has_focus());
+    // Llega otro hallazgo mientras se escribe, y se vuelve sin enviar.
+    field().unwrap().buffer().set_text(" Yes ");
+    sidebar.review.set(vec![Finding { id: "e".into(), kind: 1, title: "Error".into(), ..Default::default() }, comment.clone(), note.clone()]);
+    settle();
+    assert_eq!(said().as_deref(), Some(" Yes "));
+    tip(root, "Back").emit_clicked();
+    settle();
+    assert!(field().is_none() && card("Ana").has_focus(), "el foco vuelve a su tarjeta");
+    // Una nota no lleva campo, ni nada que resolver.
+    card("Note").emit_clicked();
+    settle();
+    let check = || find(root, &|w| w.is_mapped() && w.tooltip_text().is_some_and(|t| t == "Mark as Resolved" || t == "Reopen")).and_downcast::<gtk::ToggleButton>();
+    assert!(label(root, "Per bag") && field().is_none() && check().is_none());
+    // Desde el documento se pasa de uno a otro.
+    assert!(sidebar.reveal("a"));
+    settle();
+    assert_eq!(said().as_deref(), Some("Yes"));
+    acts.take();
+    tip(root, "Send").emit_clicked();
+    check().unwrap().set_active(true);
+    assert_eq!(acts.take(), [Act::Reply("a".into(), "Yes".into()), Act::Do("a".into(), "resolve")]);
+    assert_eq!(said().as_deref(), Some(""));
+    sidebar.review.set(vec![Finding { resolved: true, more: vec![("reopen", "Reopen".into())], ..comment.clone() }, note.clone()]);
+    settle();
+    check().unwrap().set_active(false);
+    assert_eq!(acts.take(), [Act::Do("a".into(), "reopen")]);
+    // Si se elimina, vuelve la lista.
+    sidebar.review.set(vec![note.clone()]);
+    settle();
+    assert!(label(root, "Note") && label(root, "End Comparison") && field().is_none());
+    // Lo que pide la app se ve aunque haya uno abierto.
+    card("Note").emit_clicked();
+    settle();
+    sidebar.review.show_kind(1);
+    settle();
+    assert!(label(root, "Note") && !tip_seen(root, "Back"));
+}
+
+fn tip_seen(root: &gtk::Widget, text: &str) -> bool {
+    find(root, &|w| w.is_mapped() && w.tooltip_text().is_some_and(|t| t == text)).is_some()
 }
 
 #[test]

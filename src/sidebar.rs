@@ -88,7 +88,7 @@ impl Sidebar {
         stack.add_named(&scroll(&start.root), Some("start"));
         stack.add_named(&scroll(&pages_page), Some("pages"));
         stack.add_named(&scroll(&outline_page), Some("outline"));
-        stack.add_named(&scroll(&review.root), Some("review"));
+        stack.add_named(&review.pages, Some("review"));
         stack.add_named(&search, Some("search"));
 
         let tab = |icon: &str, name: &str| {
