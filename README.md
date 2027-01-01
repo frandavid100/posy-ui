@@ -51,6 +51,21 @@ self.spoken.set(self, "A10, 2.100 €");
   `one_stop` hace lo mismo en una lista de la app. Necesita GTK 4.18.
 - Una herramienta que enseña un valor («Formato de número», con «Moneda») también lo dice.
 
+### En Windows y en Mac
+
+El GTK de MSYS2 y el de Homebrew vienen sin AccessKit, y sin él el lector de pantalla no ve nada de
+la ventana. `packaging/gtk-accesskit.sh` vuelve a compilar esa biblioteca, en la misma versión y con
+las mismas opciones, y la pone en su sitio. Va después de instalar las dependencias y antes de
+empaquetar; la app no cambia.
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: gtk-accesskit
+    key: gtk-accesskit-${{ runner.os }}-${{ hashFiles('packaging/gtk-accesskit.sh') }}
+- run: bash packaging/gtk-accesskit.sh gtk-accesskit   # en Windows, con `shell: msys2 {0}`
+```
+
 ## Barra inferior
 
 Cada herramienta está siempre en la barra, en la barra si hay sitio, o solo en «Más opciones» (⋮).
