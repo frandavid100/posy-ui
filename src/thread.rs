@@ -115,6 +115,37 @@ pub struct Thread {
 
 type Run = RefCell<Option<Rc<dyn Fn(Act)>>>;
 
+glib::wrapper! {
+    /// Un mensaje, al que se llega con el tabulador. Una caja de GTK no toma el foco aunque se le
+    /// diga que puede: lo busca entre lo que lleva dentro, y aquí solo hay texto.
+    pub struct Bubble(ObjectSubclass<imp::Bubble>) @extends gtk::Box, gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
+}
+
+mod imp {
+    use gtk::{glib, prelude::*, subclass::prelude::*};
+
+    #[derive(Default)]
+    pub struct Bubble;
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Bubble {
+        const NAME: &'static str = "PosyBubble";
+        type Type = super::Bubble;
+        type ParentType = gtk::Box;
+    }
+
+    impl ObjectImpl for Bubble {}
+    impl WidgetImpl for Bubble {
+        fn focus(&self, _: gtk::DirectionType) -> bool {
+            !self.obj().has_focus() && self.grab_focus()
+        }
+        fn grab_focus(&self) -> bool {
+            self.obj().root().inspect(|root| root.set_focus(Some(&*self.obj()))).is_some()
+        }
+    }
+    impl BoxImpl for Bubble {}
+}
+
 struct State {
     root: gtk::Box,
     header: Header,
@@ -138,7 +169,7 @@ impl Thread {
         let header = Header::new();
         let resolve = gtk::ToggleButton::builder().icon_name("object-select-symbolic").valign(gtk::Align::Center).css_classes(["flat"]).build();
         header.add(&resolve);
-        let talk = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).css_classes(["posy-chat"]).build();
+        let talk = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).accessible_role(gtk::AccessibleRole::List).css_classes(["posy-chat"]).build();
         let scroll = gtk::ScrolledWindow::builder().child(&talk).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let state = Rc::new_cyclic(|weak: &std::rc::Weak<State>| {
@@ -234,15 +265,19 @@ impl Thread {
 
     /// El foco, en el campo; sin él, en volver.
     pub fn focus(&self) {
-        if self.state.field.root.get_visible() {
-            self.state.field.focus();
-        } else {
-            self.state.header.back.grab_focus();
-        }
+        self.state.focus();
     }
 }
 
 impl State {
+    fn focus(&self) {
+        if self.field.root.get_visible() {
+            self.field.focus();
+        } else {
+            self.header.back.grab_focus();
+        }
+    }
+
     fn act(&self, act: Act) {
         let run = self.run.borrow().clone();
         if let Some(run) = run {
@@ -267,7 +302,7 @@ impl State {
         self.field.root.set_visible(content.hint.is_some());
         self.field.set_hint(content.hint.as_deref().unwrap_or_default());
 
-        let focused = self.talk.focus_child().is_some();
+        let focused = self.talk.focus_child().map(|old| old.widget_name());
         while let Some(old) = self.talk.first_child() {
             self.talk.remove(&old);
         }
@@ -277,17 +312,33 @@ impl State {
         if content.resolved == Some(true) {
             self.talk.append(&gtk::Label::builder().label(text("Resolved")).css_classes(["dim-label", "caption"]).build());
         }
-        // Si no, el foco se iría del panel.
-        if focused {
-            self.field.focus();
+        // Si no, el foco se iría del panel. Sigue en el mismo mensaje mientras exista: basta que cambie
+        // una fecha para que se rehagan todos.
+        if let Some(id) = focused {
+            match std::iter::successors(self.talk.first_child(), |w| w.next_sibling()).find(|w| w.is::<Bubble>() && w.widget_name() == id) {
+                Some(same) => {
+                    // Aún no tiene sitio, y la lista se iría arriba del todo a buscarlo.
+                    let view = self.scroll.child().and_downcast::<gtk::Viewport>();
+                    view.iter().for_each(|view| view.set_scroll_to_focus(false));
+                    same.grab_focus();
+                    view.iter().for_each(|view| view.set_scroll_to_focus(true));
+                }
+                None => self.focus(),
+            }
         }
     }
 
-    fn bubble(self: &Rc<Self>, message: &Message) -> gtk::Box {
+    fn bubble(self: &Rc<Self>, message: &Message) -> Bubble {
         let words = |value: &str, class: Option<&str>| {
             gtk::Label::builder().label(value).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(class.as_slice()).build()
         };
-        let bubble = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).focusable(true).build();
+        let bubble: Bubble = glib::Object::builder()
+            .property("orientation", gtk::Orientation::Vertical)
+            .property("spacing", 3)
+            .property("focusable", true)
+            .property("accessible-role", gtk::AccessibleRole::ListItem)
+            .build();
+        bubble.set_widget_name(&message.id);
         if message.own {
             bubble.set_halign(gtk::Align::End);
             bubble.add_css_class("posy-said");
@@ -334,7 +385,7 @@ impl State {
     }
 
     /// El menú contextual de una burbuja: con el ratón, al mantener el dedo y con el teclado.
-    fn offer(self: &Rc<Self>, bubble: &gtk::Box, message: &Message) {
+    fn offer(self: &Rc<Self>, bubble: &Bubble, message: &Message) {
         let id = message.id.clone();
         let (menu, group) = self.menu(&message.more, |key| Act::DoTo(id.clone(), key));
         bubble.insert_action_group("thread", Some(&group));
@@ -352,13 +403,15 @@ impl State {
                 popover.set_halign(gtk::Align::Start);
                 popover.set_parent(&root);
                 popover.set_pointing_to(Some(&gdk::Rectangle::new(at.x() as i32, at.y() as i32, 1, 1)));
+                // Con el ratón, el foco puede estar en lo que se escribe, y allí se queda.
+                let before = root.root().and_then(|window| window.focus()).unwrap_or_else(|| bubble.upcast());
                 popover.connect_closed(move |popover| {
                     let popover = popover.clone();
-                    let bubble = bubble.downgrade();
+                    let before = before.downgrade();
                     glib::idle_add_local_once(move || {
                         popover.unparent();
-                        if let Some(bubble) = bubble.upgrade().filter(|bubble| bubble.is_mapped()) {
-                            bubble.grab_focus();
+                        if let Some(before) = before.upgrade().filter(|before| before.is_mapped()) {
+                            before.grab_focus();
                         }
                     });
                 });

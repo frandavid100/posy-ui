@@ -59,10 +59,11 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-search-options { margin: 0 3px; }
 .posy-search-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
 .posy-checks { padding: 8px; }
-.posy-chat { padding: 2px 10px 10px; }
+.posy-chat { padding: 3px 10px 10px; }
 .posy-said { background: @accent_bg_color; color: @accent_fg_color; border-radius: 12px; padding: 7px 10px; margin-left: 28px; }
 .posy-said selection { background: alpha(@accent_fg_color, 0.3); color: @accent_fg_color; }
 .posy-answer { background: alpha(@window_fg_color, 0.08); border-radius: 12px; padding: 7px 10px; }
+.posy-said:focus-visible, .posy-answer:focus-visible { outline: 2px solid alpha(@accent_color, 0.5); outline-offset: 1px; }
 .posy-said:dir(rtl) { margin-left: 0; margin-right: 28px; }
 .posy-chat .posy-finding { background: alpha(@window_fg_color, 0.08); border-radius: 12px; }
 .posy-proposal { background: alpha(@window_fg_color, 0.08); border-radius: 12px; }
