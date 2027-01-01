@@ -11,7 +11,8 @@ use std::{
 use gtk::{glib, prelude::*};
 
 use crate::{
-    i18n::text,
+    access,
+    i18n::{fill, text},
     icons,
     rows::{self, List, Rows},
     style,
@@ -143,6 +144,7 @@ impl Search {
         root.append(&status);
         let list = gtk::ListBox::builder().css_classes(["navigation-sidebar"]).build();
         name(list.upcast_ref(), text("Results"));
+        access::one_stop(&list);
         root.append(&gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build());
 
         let state = Rc::new(State {
@@ -305,10 +307,21 @@ impl State {
     }
 
     fn set(self: &Rc<Self>, hits: Vec<Hit>) {
-        if *self.hits.borrow() != hits {
+        let new = *self.hits.borrow() != hits;
+        if new {
             self.hits.replace(hits);
         }
         self.fill();
+        // La lista cambia sin que nadie salga de la casilla: hay que decirlo.
+        if !self.entry.text().is_empty() && (new || self.hits.borrow().is_empty()) {
+            let total = self.hits.borrow().len();
+            let found = match total {
+                0 => text("No Results Found").into(),
+                1 => text("1 result").into(),
+                _ => fill(text("{count} results"), &[("count", &total.to_string())]),
+            };
+            access::announce(&self.entry, &found);
+        }
         let count = self.count();
         if let Some(index) = self.replaced.take().filter(|_| count > 0) {
             self.visit(index.min(count - 1));
@@ -333,7 +346,7 @@ impl State {
         let total = self.hits.borrow().len();
         let more;
         let (title, hint) = if total > SHOWN {
-            more = crate::i18n::fill(text("{count} results. The first {shown} are listed."), &[("count", &total.to_string()), ("shown", &SHOWN.to_string())]);
+            more = fill(text("{count} results. The first {shown} are listed."), &[("count", &total.to_string()), ("shown", &SHOWN.to_string())]);
             ("", more.as_str())
         } else if self.entry.text().is_empty() {
             (self.place.as_str(), text("Every place where the text appears is listed here"))
