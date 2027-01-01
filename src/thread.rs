@@ -8,7 +8,49 @@ use std::{
 
 use gtk::{gdk, gio, glib, prelude::*};
 
-use crate::{assistant::Composer, i18n::text, style};
+use crate::{assistant::Composer, i18n::text, icons, style};
+
+/// Cómo se empieza: «Comentar» y «Preguntar», lado a lado al pie de la lista. Con uno solo, a todo el ancho.
+pub struct Begin {
+    pub root: gtk::Box,
+    pub comment: gtk::Button,
+    pub ask: gtk::Button,
+}
+
+impl Default for Begin {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Begin {
+    /// Sin ninguno hasta decir cuáles.
+    pub fn new() -> Self {
+        style::install();
+        let root = gtk::Box::builder().spacing(6).homogeneous(true).visible(false).build();
+        let [comment, ask] = [(icons::COMMENT, text("Comment")), (icons::ASSISTANT, text("Ask"))].map(|(icon, name)| {
+            let line = gtk::Box::builder().spacing(6).halign(gtk::Align::Center).build();
+            line.append(&gtk::Image::from_icon_name(icon));
+            line.append(&style::button_label(name));
+            let button = gtk::Button::builder().child(&line).visible(false).build();
+            button.update_property(&[gtk::accessible::Property::Label(name)]);
+            root.append(&button);
+            button
+        });
+        Self { root, comment, ask }
+    }
+
+    pub fn set_can_comment(&self, can: bool) {
+        self.comment.set_visible(can);
+        self.root.set_visible(can || self.ask.get_visible());
+    }
+
+    /// Solo con un servicio elegido.
+    pub fn set_can_ask(&self, can: bool) {
+        self.ask.set_visible(can);
+        self.root.set_visible(can || self.comment.get_visible());
+    }
+}
 
 /// La barra de una conversación: volver, de qué se habla y lo que se puede hacer con ella. Es la única
 /// mientras está abierta: quien la enseña esconde la del panel.

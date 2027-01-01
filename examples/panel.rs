@@ -456,7 +456,14 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
             }
             Act::Ask => {
                 drop(findings);
-                return ask(&sidebar, petal);
+                return if petal { sidebar.review.ask("Agua y refugio", "Diapositiva 3", "") } else { sidebar.review.ask("Gastos", "", "") };
+            }
+            Act::Question(said) => {
+                findings.insert(0, Finding { id: "ia".into(), title: "Asistente".into(), text: said.clone(), page: true, ..Default::default() });
+                let all = findings.clone();
+                drop(findings);
+                sidebar.review.set(all);
+                return talk(&sidebar, petal, &said);
             }
             Act::Compare | Act::EndComparison => {
                 drop(findings);
@@ -480,24 +487,27 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
     });
 }
 
-/// Una conversación vacía, como la que abre «Preguntar».
-fn ask(sidebar: &Rc<Sidebar>, petal: bool) {
+/// La conversación que empieza una pregunta.
+fn talk(sidebar: &Rc<Sidebar>, petal: bool, said: &str) {
     let head = Header::new();
-    head.set(if petal { "Agua y refugio" } else { "Gastos, C5" }, if petal { "Diapositiva 3" } else { "" });
-    head.set_goes(false);
-    head.more.set_visible(false);
+    if petal {
+        head.set("Agua y refugio", "Diapositiva 3")
+    } else {
+        head.set("Gastos, C5", "")
+    }
     let weak = Rc::downgrade(sidebar);
     head.back.connect_clicked(move |_| {
         if let Some(sidebar) = weak.upgrade() {
-            sidebar.review.close_page("");
+            sidebar.review.close_page();
         }
     });
     let chat = Rc::new(Assistant::new(&[]));
     chat.set_hint("Pregunta o pide cambios");
+    chat.say(said);
     let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
     page.append(&head.root);
     page.append(&chat.root);
-    sidebar.review.show_page("", &page);
+    sidebar.review.show_page("ia", &page);
     chat.focus();
     // En una app vive con la ventana.
     std::mem::forget(chat);

@@ -162,6 +162,9 @@ msgstr "Comentar"
 msgid "Ask"
 msgstr "Preguntar"
 
+msgid "Ask or Request Changes"
+msgstr "Pregunta o pide cambios"
+
 msgid "Write a Comment"
 msgstr "Escribe un comentario"
 
