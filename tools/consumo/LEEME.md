@@ -31,5 +31,5 @@ Hace falta Linux x86_64 con Docker, git, curl y Python 3.9 o posterior, y permis
 ## Qué mide
 - **Memoria:** PSS de todos los procesos de la app, con el documento recién abierto. No cuenta la de la tarjeta gráfica ni la que se añade al trabajar.
 - **Abrir:** segundos desde que se lanza hasta que la pantalla enseña lo definitivo.
-- **Escribir:** milisegundos desde que se pulsa la tecla hasta que se ve la letra. En Leaf, en el capítulo 2 de una novela de 452 páginas; en Petal, en un título de una presentación de 100 diapositivas; en Stem, escribir un número y pasar a la celda siguiente, en una hoja con decenas de miles de filas.
+- **Escribir:** milisegundos desde que se pulsa la tecla hasta que se ve la letra. Las teclas se reparten por todo el ciclo de dibujo de GTK, porque el tiempo depende del momento en que llega cada una. En Leaf, en el capítulo 2 de una novela de 452 páginas; en Petal, en un título de una presentación de 100 diapositivas; en Stem, escribir un número y pasar a la celda siguiente, en una hoja con decenas de miles de filas.
 - **Los límites:** salen de medir dos veces la misma versión y ver qué diferencia da el azar en 99 de cada 100 comparaciones de 5 rondas. Cuando una app cambie mucho por dentro, se recalculan con `variacion.py`.
