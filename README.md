@@ -336,6 +336,12 @@ vuelve a donde estaba.
 `review.set_kinds` y `review.set`, con una tarjeta (`Finding`) por comentario, error o corrección.
 `connect_act` dice qué se ha pulsado: ir al sitio, uno de sus botones o una respuesta.
 
+- Un comentario se abre a todo el panel, con las respuestas en burbujas y un campo para responder: los que
+  llevan `can_reply` o respuestas, y las notas, con `opens: true`. Al abrirlo llega también `Act::Go`.
+  `own` dice que lo ha escrito quien usa la app, y va en color. De `more`, las claves `resolve` y
+  `reopen` son el botón ✓ de arriba, y las demás van en su menú ⋮.
+- Para abrirlo desde su marca en el documento, `sidebar.reveal(&id)`. `set_filter`, `show_kind` y empezar
+  una comparación vuelven a la lista.
 - Lo que se está escribiendo no se pierde cuando cambia la lista.
 - Se puede llamar a `set` en cada cambio aunque haya cientos: solo se rehace lo que cambia, y una lista
   larga se llena poco a poco. Para eso el `id` tiene que ser el mismo mientras lo sea el hallazgo, sin
