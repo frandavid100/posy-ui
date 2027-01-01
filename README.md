@@ -31,6 +31,26 @@ bar.append(&menu.button("stem-table-symbolic"));
 - Un submenú se puede llenar en el `connect_show` del menú. Si cambia con el menú abierto, `refresh`.
 - Escape sale primero del submenú y después del menú.
 
+## Accesibilidad
+
+`access` reúne lo que hace falta para usar la app con un lector de pantalla o sin ratón.
+
+```rust
+// F6 y Mayús+F6 pasan de una zona a otra. En el documento, Tab ya sirve para otra cosa.
+access::cycle_zones(&window, move || vec![documento(), panel.root.clone().upcast(), bar.root.clone(), header.clone().upcast()]);
+// Libadwaita lee el botón de un `AdwSplitButton` con el nombre de su flecha.
+access::name_split(&present, "Presentar", "Opciones para presentar");
+// Algo que cambia lejos del foco.
+access::announce(&entry, "3 resultados");
+// Un lienzo que dice dónde se está (guardar `SpokenName` en el propio lienzo)
+self.spoken.set(self, "A10, 2.100 €");
+```
+
+- F6 no hace nada dentro de un menú o de un diálogo, y se salta las zonas ocultas.
+- Con Tab se entra en una lista del panel y se sale de ella; por dentro se va con las flechas.
+  `one_stop` hace lo mismo en una lista de la app. Necesita GTK 4.18.
+- Una herramienta que enseña un valor («Formato de número», con «Moneda») también lo dice.
+
 ## Barra inferior
 
 Cada herramienta está siempre en la barra, en la barra si hay sitio, o solo en «Más opciones» (⋮).
@@ -296,6 +316,14 @@ sidebar.set_starting(true); // al abrir una pestaña; false al empezar a escribi
 
 `outline.set_kinds` pone el filtro, `outline.set` las filas con su nivel, y `connect_activated` dice a
 cuál hay que ir. `outline.select` marca dónde está el usuario.
+
+```rust
+outline.connect_menu(|id| is_name(id), move |id, x, y| open_menu(id, x, y)); // qué filas tienen menú, y abrirlo
+```
+
+Esas filas llevan ⋮ a la derecha. El menú se abre también con el botón derecho, la pulsación larga y la tecla Menú.
+Tiene que colgar de `outline.root`, no de la fila, que puede desaparecer con él abierto. Al cerrarlo, el foco
+vuelve a donde estaba.
 
 ### Revisión
 
