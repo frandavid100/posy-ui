@@ -253,6 +253,12 @@ drop(saving);
   `set_autosave(true)`, `changed()` devuelve `true` y, si hay cambios sin guardar, el aviso lo dice y ofrece guardar una
   copia. La app guarda mientras tanto la copia de recuperación.
 
+## Símbolos y emoji
+
+`symbols::show(&window, &recent, |symbol| …)` enseña los símbolos que no están en el teclado, por
+grupos, y los emoji de GTK. Es el diálogo de Leaf. Los últimos usados los guarda la app, con
+`symbols::remember`, y salen los primeros.
+
 ## Iconos
 
 Un icono por concepto. Van dentro de la biblioteca: la app no tiene que instalarlos.
