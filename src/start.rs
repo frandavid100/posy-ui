@@ -87,7 +87,7 @@ impl Start {
             root.append(&group.root);
         }
         let run: Rc<Run> = Rc::default();
-        let label = gtk::Label::builder().label(text("Open Templates Folder")).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        let label = style::button_label(text("Open Templates Folder"));
         let folder = gtk::Button::builder().child(&label).hexpand(true).tooltip_text(text("Open Templates Folder")).build();
         folder.connect_clicked(glib::clone!(
             #[weak]

@@ -261,8 +261,7 @@ impl Review {
         }
         self.state.comparing.set(with.is_some());
         let label = text(if with.is_some() { "End Comparison" } else { "Compare with an Earlier Version…" });
-        let child = gtk::Label::builder().label(label).ellipsize(gtk::pango::EllipsizeMode::End).build();
-        self.state.compare.set_child(Some(&child));
+        self.state.compare.set_child(Some(&style::button_label(label)));
         self.state.compare.set_tooltip_text(Some(label));
         self.state.compared.set_visible(with.is_some());
         self.state.note.set_visible(with.is_some() && !self.state.note.label().is_empty());
@@ -283,7 +282,7 @@ impl Review {
             self.state.all.remove(&old);
         }
         for (key, name) in actions {
-            let button = gtk::Button::builder().label(*name).can_shrink(true).build();
+            let button = gtk::Button::builder().child(&style::button_label(name)).build();
             self.state.connect(&button, Act::All(key));
             self.state.all.append(&button);
         }

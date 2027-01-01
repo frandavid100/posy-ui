@@ -10,7 +10,7 @@ use std::{
 use adw::prelude::*;
 use gtk::glib;
 
-use crate::{access, i18n::text, icons, outline::Outline, review::Review, start::Start, style};
+use crate::{access, fixed, i18n::text, icons, outline::Outline, review::Review, start::Start, style};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -119,7 +119,7 @@ impl Sidebar {
 
         let root = adw::ToolbarView::builder().content(&stack).build();
         root.add_top_bar(&header);
-        root.add_bottom_bar(&footer);
+        root.add_bottom_bar(&fixed::bar(&footer));
 
         let state = Rc::new(State {
             stack,

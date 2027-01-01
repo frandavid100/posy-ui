@@ -10,6 +10,7 @@ pub mod cards;
 pub mod conversation;
 mod customize;
 pub mod dialogs;
+mod fixed;
 pub mod history;
 pub mod i18n;
 pub mod icons;
