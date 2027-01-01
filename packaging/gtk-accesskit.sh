@@ -8,7 +8,9 @@
 # Lleva además, al final, un añadido para GTK, porque con GTK 4.24 y AccessKit:
 # - no se lee el texto de un lienzo propio, como el de Leaf o el de Petal, ni se dicen los avisos;
 # - la app se cierra, con un lector encendido, cuando una casilla o una opción de un menú cambia de
-#   tipo. El añadido repasa lo que se le dice a AccessKit antes de dárselo.
+#   tipo. El añadido repasa lo que se le dice a AccessKit antes de dárselo;
+# - la app se cuelga, si el lector pide un párrafo, cuando un texto vacío va seguido de otro, como el
+#   de un cuadro de búsqueda y los de su menú. El añadido deja fuera del texto lo que cuelga de él.
 # Si con una GTK nueva el añadido deja de encajar, la biblioteca se hace sin él y se avisa en el
 # resumen de la ejecución.
 #
@@ -133,7 +135,7 @@ exit 0
 +  g_clear_pointer (&self->text_attrs, g_free);
 +}
 +
-+static gboolean has_own_text (GtkAccessible *accessible);
++static GtkAccessible *get_tree_parent (GtkAccessible *accessible, graphene_point_t *offset);
 +
 +static void
  gtk_accesskit_context_finalize (GObject *gobject)
@@ -156,22 +158,28 @@ exit 0
    self->single_text_layout.id = 0;
    g_clear_pointer (&self->single_text_layout.children, g_array_unref);
    g_clear_pointer (&self->text_view_lines, g_hash_table_destroy);
-@@ -251,6 +281,14 @@
+@@ -251,6 +281,20 @@
    GtkAccessKitContext *self = GTK_ACCESSKIT_CONTEXT (ctx);
  
    queue_update (self, FALSE);
 +
-+  if (self->root && has_own_text (gtk_at_context_get_accessible (ctx)))
++  if (self->root && GTK_IS_ACCESSIBLE_TEXT (gtk_at_context_get_accessible (ctx)))
 +    {
-+      guint32 parent_id = gtk_accesskit_context_get_parent_id (self);
++      GtkAccessible *parent = child ? get_tree_parent (child, NULL) : NULL;
 +
-+      if (parent_id)
-+        gtk_accesskit_root_queue_update (self->root, parent_id, FALSE);
++      if (parent)
++        {
++          GtkATContext *parent_ctx = gtk_accessible_get_at_context (parent);
++
++          queue_update (GTK_ACCESSKIT_CONTEXT (parent_ctx), FALSE);
++          g_object_unref (parent_ctx);
++          g_object_unref (parent);
++        }
 +    }
  }
  
  static void
-@@ -258,7 +296,33 @@
+@@ -258,7 +302,33 @@
                                  const char                        *message,
                                  GtkAccessibleAnnouncementPriority  priority)
  {
@@ -206,7 +214,7 @@ exit 0
  }
  
  static void
-@@ -288,6 +352,7 @@
+@@ -288,6 +358,7 @@
    GtkAccessible *accessible = gtk_at_context_get_accessible (ctx);
  
    g_clear_pointer (&self->single_text_layout.children, g_array_unref);
@@ -214,7 +222,7 @@ exit 0
  
    if (GTK_IS_TEXT_VIEW (accessible) && self->text_view_lines)
      {
-@@ -688,6 +753,68 @@
+@@ -688,6 +759,144 @@
    return self->id;
  }
  
@@ -230,22 +238,73 @@ exit 0
 +         !GTK_IS_EDITABLE (accessible);
 +}
 +
-+/* For AccessKit, the text of a node is that of everything inside it. So the
-+ * widgets inside one with its own text, such as its menus, go next to it. */
-+guint32
-+gtk_accesskit_context_get_parent_id (GtkAccessKitContext *self)
++/* Whether the widget is an editable, or is inside one without being part of
++ * what its text opens, such as its menu. */
++static gboolean
++is_in_editable (GtkAccessible *accessible)
 +{
-+  GtkAccessible *accessible = gtk_at_context_get_accessible (GTK_AT_CONTEXT (self));
-+  GtkAccessible *parent = gtk_accessible_get_accessible_parent (accessible);
-+  guint32 id = 0;
++  GtkAccessible *ancestor = g_object_ref (accessible);
++  gboolean result = FALSE;
 +
-+  while (parent && has_own_text (parent))
++  while (ancestor && !GTK_IS_ACCESSIBLE_TEXT (ancestor))
++    {
++      GtkAccessible *parent;
++
++      if (GTK_IS_EDITABLE (ancestor))
++        {
++          result = TRUE;
++          break;
++        }
++
++      parent = gtk_accessible_get_accessible_parent (ancestor);
++      g_object_unref (ancestor);
++      ancestor = parent;
++    }
++
++  g_clear_object (&ancestor);
++
++  return result;
++}
++
++/* For AccessKit, the text of a node is that of everything inside it, and an
++ * empty line followed by more text sends it into an endless loop. So what is
++ * inside a widget with text, such as its menus or its placeholder, goes next
++ * to it, or to the editable it belongs to.
++ *
++ * Returns the parent in that tree, adding to the offset the position of the
++ * ones left out. */
++static GtkAccessible *
++get_tree_parent (GtkAccessible *accessible, graphene_point_t *offset)
++{
++  GtkAccessible *parent = gtk_accessible_get_accessible_parent (accessible);
++
++  if (!parent || !GTK_IS_ACCESSIBLE_TEXT (parent))
++    return parent;
++
++  while (parent && (GTK_IS_ACCESSIBLE_TEXT (parent) || is_in_editable (parent)))
 +    {
 +      GtkAccessible *next = gtk_accessible_get_accessible_parent (parent);
++      int x, y, width, height;
++
++      if (offset && gtk_accessible_get_bounds (parent, &x, &y, &width, &height))
++        {
++          offset->x += x;
++          offset->y += y;
++        }
 +
 +      g_object_unref (parent);
 +      parent = next;
 +    }
++
++  return parent;
++}
++
++guint32
++gtk_accesskit_context_get_parent_id (GtkAccessKitContext *self)
++{
++  GtkAccessible *accessible = gtk_at_context_get_accessible (GTK_AT_CONTEXT (self));
++  GtkAccessible *parent = get_tree_parent (accessible, NULL);
++  guint32 id = 0;
 +
 +  if (parent)
 +    {
@@ -260,8 +319,12 @@ exit 0
 +  return id;
 +}
 +
++static void push_text_children (GtkAccessible *accessible, accesskit_node *node);
++
 +static void
-+push_children (GtkAccessible *accessible, accesskit_node *node)
++push_children (GtkAccessible  *accessible,
++               accesskit_node *node,
++               gboolean        with_text_children)
 +{
 +  GtkAccessible *child = gtk_accessible_get_first_accessible_child (accessible);
 +
@@ -272,44 +335,54 @@ exit 0
 +
 +      gtk_at_context_realize (child_ctx);
 +      accesskit_node_push_child (node, GTK_ACCESSKIT_CONTEXT (child_ctx)->id);
-+      if (has_own_text (child))
-+        push_children (child, node);
++      if (with_text_children)
++        push_text_children (child, node);
 +      g_object_unref (child_ctx);
 +      g_object_unref (child);
 +      child = next;
 +    }
 +}
 +
++/* What get_tree_parent() takes out of this widget */
++static void
++push_text_children (GtkAccessible *accessible, accesskit_node *node)
++{
++  if (GTK_IS_ACCESSIBLE_TEXT (accessible))
++    push_children (accessible, node, TRUE);
++  else if (is_in_editable (accessible))
++    {
++      GtkAccessible *child = gtk_accessible_get_first_accessible_child (accessible);
++
++      while (child)
++        {
++          GtkAccessible *next = gtk_accessible_get_next_accessible_sibling (child);
++
++          push_text_children (child, node);
++          g_object_unref (child);
++          child = next;
++        }
++    }
++}
++
  static void
  set_bounds (GtkAccessible *accessible, accesskit_node *node)
  {
-@@ -712,8 +839,25 @@
+@@ -712,8 +921,12 @@
          }
        else
          {
-+          GtkAccessible *parent = gtk_accessible_get_accessible_parent (accessible);
+-          p.x = x;
+-          p.y = y;
++          graphene_point_t offset = GRAPHENE_POINT_INIT (x, y);
++          GtkAccessible *parent = get_tree_parent (accessible, &offset);
 +
-           p.x = x;
-           p.y = y;
-+
-+          while (parent && has_own_text (parent))
-+            {
-+              GtkAccessible *next = gtk_accessible_get_accessible_parent (parent);
-+
-+              if (gtk_accessible_get_bounds (parent, &x, &y, &width, &height))
-+                {
-+                  p.x += x;
-+                  p.y += y;
-+                }
-+              g_object_unref (parent);
-+              parent = next;
-+            }
 +          g_clear_object (&parent);
-+
++          p.x = offset.x;
++          p.y = offset.y;
            transform = accesskit_affine_translate (p);
          }
  
-@@ -927,6 +1071,27 @@
+@@ -927,6 +1140,27 @@
    return FALSE;
  }
  
@@ -337,7 +410,7 @@ exit 0
  typedef void (*AccessKitNodeIdSetter) (accesskit_node *, accesskit_node_id);
  
  static gboolean
-@@ -943,15 +1108,18 @@
+@@ -943,15 +1177,18 @@
        value = gtk_at_context_get_accessible_relation (ctx, relation);
        target = gtk_reference_accessible_value_get (value);
  
@@ -359,7 +432,7 @@ exit 0
          }
      }
  
-@@ -970,19 +1138,25 @@
+@@ -970,19 +1207,25 @@
      {
        GtkAccessibleValue *value;
        GList *l;
@@ -390,7 +463,7 @@ exit 0
            g_object_unref (target_ctx);
          }
  
-@@ -1016,12 +1190,12 @@
+@@ -1016,12 +1259,12 @@
  
  static void
  add_run_node (GtkAccessKitTextLayout *layout,
@@ -405,7 +478,7 @@ exit 0
    g_array_append_val (layout->children, id);
  }
  
-@@ -1048,7 +1222,7 @@
+@@ -1048,7 +1291,7 @@
  
  static void
  add_text_layout_inner (GtkAccessKitTextLayout *layout,
@@ -414,7 +487,7 @@ exit 0
                         PangoLayout            *pango_layout,
                         const char             *end_delimiter,
                         double                  offset_x,
-@@ -1255,7 +1429,7 @@
+@@ -1255,7 +1498,7 @@
                        accesskit_node_set_next_on_line (node, id);
                      }
  
@@ -423,7 +496,7 @@ exit 0
                    prev_run_usv_offset = run_start_usv_offset;
                    g_free (node_text);
                    g_free (log_widths);
-@@ -1310,7 +1484,7 @@
+@@ -1310,7 +1553,7 @@
                accesskit_node_set_character_positions (node, char_count, &coord);
                accesskit_node_set_character_widths (node, char_count, &coord);
  
@@ -432,7 +505,7 @@ exit 0
                byte_offset += char_len;
                usv_offset += g_utf8_strlen (line_text, char_len);
                g_free (line_text);
-@@ -1330,7 +1504,7 @@
+@@ -1330,7 +1573,7 @@
  
  static void
  add_text_layout (GtkAccessKitTextLayout *layout,
@@ -441,7 +514,7 @@ exit 0
                   accesskit_node         *parent_node,
                   PangoLayout            *pango_layout,
                   const char             *end_delimiter,
-@@ -1359,7 +1533,7 @@
+@@ -1359,7 +1602,7 @@
          {
            layout->children =
              g_array_new (FALSE, FALSE, sizeof (accesskit_node_id));
@@ -450,7 +523,7 @@ exit 0
                                   inner_offset_x, inner_offset_y);
          }
  
-@@ -1368,7 +1542,7 @@
+@@ -1368,7 +1611,7 @@
                                     (accesskit_node_id *)
                                     layout->children->data);
  
@@ -459,7 +532,7 @@ exit 0
      }
  
    accesskit_node_push_child (parent_node, layout->id);
-@@ -1376,7 +1550,7 @@
+@@ -1376,7 +1619,7 @@
  
  static void
  add_single_text_layout (GtkAccessKitContext   *self,
@@ -468,7 +541,7 @@ exit 0
                          accesskit_node        *parent_node,
                          PangoLayout           *pango_layout,
                          double                 offset_x,
-@@ -1385,7 +1559,7 @@
+@@ -1385,7 +1628,7 @@
    if (!self->single_text_layout.id)
      self->single_text_layout.id = gtk_accesskit_root_new_id (self->root);
  
@@ -477,7 +550,7 @@ exit 0
                     pango_layout, NULL, offset_x, offset_y, 0.0, 0.0);
  }
  
-@@ -1442,6 +1616,208 @@
+@@ -1442,6 +1685,208 @@
  }
  
  static void
@@ -686,7 +759,7 @@ exit 0
  text_view_mark_to_text_position (GtkAccessKitContext     *self,
                                   GtkTextView             *text_view,
                                   GtkTextMark             *mark,
-@@ -1499,15 +1875,25 @@
+@@ -1499,15 +1944,25 @@
    return TRUE;
  }
  
@@ -714,7 +787,7 @@ exit 0
  
    if (gtk_accessible_get_platform_state (accessible,
                                           GTK_ACCESSIBLE_PLATFORM_STATE_FOCUSABLE))
-@@ -1571,18 +1957,8 @@
+@@ -1571,18 +2026,8 @@
  
    set_bounds (accessible, node);
  
@@ -730,12 +803,12 @@ exit 0
 -      g_object_unref (child);
 -      child = next;
 -    }
-+  if (!has_own_text (accessible))
-+    push_children (accessible, node);
++  if (!GTK_IS_ACCESSIBLE_TEXT (accessible))
++    push_children (accessible, node, !is_in_editable (accessible));
  
    set_flag_from_state (ctx, GTK_ACCESSIBLE_STATE_BUSY,
                         accesskit_node_set_busy, node);
-@@ -1817,7 +2193,7 @@
+@@ -1817,7 +2262,7 @@
        float x, y;
  
        gtk_label_get_layout_location (label, &x, &y);
@@ -744,7 +817,7 @@ exit 0
      }
    else if (GTK_IS_INSCRIPTION (accessible))
      {
-@@ -1826,7 +2202,7 @@
+@@ -1826,7 +2271,7 @@
        float x, y;
  
        gtk_inscription_get_layout_location (inscription, &x, &y);
@@ -753,7 +826,7 @@ exit 0
      }
    else if (GTK_IS_TEXT (accessible))
      {
-@@ -1835,7 +2211,7 @@
+@@ -1835,7 +2280,7 @@
        int x, y;
  
        gtk_text_get_layout_offsets (text, &x, &y);
@@ -762,7 +835,7 @@ exit 0
      }
    else if (GTK_IS_TEXT_VIEW (accessible))
      {
-@@ -1913,7 +2289,7 @@
+@@ -1913,7 +2358,7 @@
                                                   &widget_offset_x,
                                                   &widget_offset_y);
  
@@ -771,7 +844,7 @@ exit 0
                             end_delimiter, widget_offset_x, widget_offset_y,
                             inner_offset_x, inner_offset_y);
  
-@@ -1973,8 +2349,9 @@
+@@ -1973,8 +2418,9 @@
            int start, end;
            accesskit_text_selection selection;
  
@@ -783,7 +856,7 @@ exit 0
  
            gtk_editable_get_selection_bounds (GTK_EDITABLE (text), &start, &end);
            usv_offset_to_text_position (&text_accesskit_ctx->single_text_layout,
-@@ -1988,9 +2365,52 @@
+@@ -1988,9 +2434,52 @@
          }
      }
  
