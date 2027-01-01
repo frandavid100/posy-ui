@@ -156,6 +156,15 @@ msgstr "Plegar «{name}»"
 msgid "Review Filter"
 msgstr "Filtro de revisión"
 
+msgid "Comment"
+msgstr "Comentar"
+
+msgid "Ask"
+msgstr "Preguntar"
+
+msgid "Write a Comment"
+msgstr "Escribe un comentario"
+
 msgid "Nothing to Review"
 msgstr "Nada que revisar"
 

@@ -5,11 +5,14 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{cairo, gdk, gio, glib, graphene};
 use posy_ui::{
-    Sidebar, View, icons,
+    Sidebar, View,
+    assistant::Assistant,
+    icons,
     outline::Item,
     review::{Act, Finding, Kind, Reply},
     search::{self, Hit, Search},
     start::{self, Card, Choice},
+    thread::Header,
 };
 
 fn main() -> glib::ExitCode {
@@ -338,6 +341,8 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
         vec![comments, kind("Errores", error, "No hay celdas con error", ""), changes]
     });
     sidebar.review.set_can_compare(true);
+    sidebar.review.set_can_comment(true);
+    sidebar.review.set_can_ask(std::env::var("IA").is_ok());
     sidebar.review.set_comparison(comparing.then_some(if petal { "jardín-anterior.pptx" } else { "huerto-anterior.xlsx" }));
     if !petal {
         let partial = std::env::var("VISTA").is_ok_and(|v| v == "motivo");
@@ -423,7 +428,36 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
         let Some(sidebar) = weak.upgrade() else { return };
         let mut findings = list.borrow_mut();
         match act {
-            Act::Go(_) => return,
+            Act::Go(_) | Act::Open(_) => return,
+            Act::Comment => {
+                drop(findings);
+                return if petal { sidebar.review.compose("Agua y refugio", "Diapositiva 3", "") } else { sidebar.review.compose("Gastos, C5", "", "") };
+            }
+            Act::New(text) => {
+                let id = format!("nuevo{}", findings.len());
+                findings.insert(
+                    0,
+                    Finding {
+                        id: id.clone(),
+                        title: "Tú".into(),
+                        text,
+                        own: true,
+                        can_reply: true,
+                        date: "Ahora".into(),
+                        more: vec![("resolve", "Resolver".into()), ("delete", "Eliminar".into())],
+                        ..Default::default()
+                    },
+                );
+                let all = findings.clone();
+                drop(findings);
+                sidebar.review.set(all);
+                sidebar.reveal(&id);
+                return;
+            }
+            Act::Ask => {
+                drop(findings);
+                return ask(&sidebar, petal);
+            }
             Act::Compare | Act::EndComparison => {
                 drop(findings);
                 return fill_review(&sidebar, petal, act == Act::Compare);
@@ -444,6 +478,29 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
         }
         sidebar.review.set(findings.clone());
     });
+}
+
+/// Una conversación vacía, como la que abre «Preguntar».
+fn ask(sidebar: &Rc<Sidebar>, petal: bool) {
+    let head = Header::new();
+    head.set(if petal { "Agua y refugio" } else { "Gastos, C5" }, if petal { "Diapositiva 3" } else { "" });
+    head.set_goes(false);
+    head.more.set_visible(false);
+    let weak = Rc::downgrade(sidebar);
+    head.back.connect_clicked(move |_| {
+        if let Some(sidebar) = weak.upgrade() {
+            sidebar.review.close_page("");
+        }
+    });
+    let chat = Rc::new(Assistant::new(&[]));
+    chat.set_hint("Pregunta o pide cambios");
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.append(&head.root);
+    page.append(&chat.root);
+    sidebar.review.show_page("", &page);
+    chat.focus();
+    // En una app vive con la ventana.
+    std::mem::forget(chat);
 }
 
 /// Una hoja o una diapositiva inventada. La 9 está en blanco.

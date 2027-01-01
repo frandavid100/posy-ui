@@ -10,9 +10,11 @@ use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{assistant::Composer, i18n::text, style};
 
-/// Lo que va encima de una conversación: volver, de qué se habla y lo que se puede hacer con ella.
+/// La barra de una conversación: volver, de qué se habla y lo que se puede hacer con ella. Es la única
+/// mientras está abierta: quien la enseña esconde la del panel.
 pub struct Header {
     pub root: gtk::Box,
+    bar: adw::HeaderBar,
     pub back: gtk::Button,
     /// Lleva al sitio del documento.
     pub go: gtk::Button,
@@ -36,20 +38,61 @@ impl Header {
             button
         };
         let back = flat("go-previous-symbolic", text("Back"));
-        let line = |class: &str| gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes([class]).build();
+        let line = |class: &str| gtk::Label::builder().ellipsize(gtk::pango::EllipsizeMode::End).css_classes([class]).build();
         let (title, place) = (line("heading"), line("caption"));
         place.add_css_class("dim-label");
         let names = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).build();
         names.append(&title);
         names.append(&place);
-        let go = gtk::Button::builder().child(&names).hexpand(true).tooltip_text(text("Go to This Place")).css_classes(["flat", "posy-place"]).build();
+        let go = gtk::Button::builder().child(&names).valign(gtk::Align::Center).tooltip_text(text("Go to This Place")).css_classes(["flat", "posy-place"]).build();
         let more = gtk::MenuButton::builder().icon_name("view-more-symbolic").tooltip_text(text("More Options")).valign(gtk::Align::Center).css_classes(["flat"]).build();
         more.update_property(&[gtk::accessible::Property::Label(text("More Options"))]);
-        let root = gtk::Box::builder().spacing(2).css_classes(["posy-head"]).build();
-        root.append(&back);
-        root.append(&go);
-        root.append(&more);
-        Self { root, back, go, more, title, place }
+        let bar = adw::HeaderBar::builder().show_back_button(false).css_classes(["flat"]).build();
+        bar.pack_start(&back);
+        bar.pack_end(&more);
+        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-head"]).build();
+        root.append(&bar);
+        // Con los botones de la ventana a este lado, como en Mac, el texto no cabe en la barra: va debajo,
+        // con lo dicho.
+        let put = glib::clone!(
+            #[weak]
+            bar,
+            #[weak]
+            root,
+            #[weak]
+            go,
+            move |layout: Option<&str>| {
+                let below = layout.is_some_and(buttons_at_start);
+                if go.parent().is_some() && below == (go.parent().as_ref() == Some(root.upcast_ref())) {
+                    return;
+                }
+                if below {
+                    bar.set_title_widget(Some(&gtk::Box::default()));
+                    root.append(&go);
+                } else {
+                    if go.parent().is_some() {
+                        root.remove(&go);
+                    }
+                    bar.set_title_widget(Some(&go));
+                }
+            }
+        );
+        if let Some(settings) = gtk::Settings::default() {
+            put(settings.gtk_decoration_layout().as_deref());
+            settings.connect_closure(
+                "notify::gtk-decoration-layout",
+                false,
+                glib::closure_local!(
+                    #[watch]
+                    root,
+                    move |settings: gtk::Settings, _: glib::ParamSpec| {
+                        let _ = root;
+                        put(settings.gtk_decoration_layout().as_deref());
+                    }
+                ),
+            );
+        }
+        Self { root, bar, back, go, more, title, place }
     }
 
     /// De qué se habla, como «Trae guantes y botas», y dónde está. Lo vacío no ocupa sitio.
@@ -60,10 +103,22 @@ impl Header {
         self.go.update_property(&[gtk::accessible::Property::Label(&[title, place].join(". "))]);
     }
 
+    /// Si el texto lleva a su sitio. En una conversación por empezar no: es lo que está elegido.
+    pub fn set_goes(&self, goes: bool) {
+        self.go.set_can_target(goes);
+        self.go.set_focusable(goes);
+    }
+
     /// Otro botón, antes del menú.
     pub fn add(&self, button: &impl IsA<gtk::Widget>) {
-        self.root.insert_child_after(button, Some(&self.go));
+        self.bar.pack_end(button);
     }
+}
+
+/// Si cerrar, minimizar o maximizar van al principio de la cabecera: antes de los dos puntos. En Mac
+/// siempre, porque los pone el sistema y GTK no lo refleja en `gtk-decoration-layout`.
+pub(crate) fn buttons_at_start(layout: &str) -> bool {
+    cfg!(target_os = "macos") || layout.split(':').next().is_some_and(|start| start.split(',').any(|button| ["close", "minimize", "maximize"].contains(&button.trim())))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -86,6 +141,7 @@ pub struct Message {
 pub struct Content {
     pub title: String,
     pub place: String,
+    /// Sin ninguno está por empezar: lo escrito será el primero.
     pub messages: Vec<Message>,
     /// `None` si no se puede resolver.
     pub resolved: Option<bool>,
@@ -289,6 +345,7 @@ impl State {
     fn show(self: &Rc<Self>) {
         let content = self.content.borrow().clone();
         self.header.set(&content.title, &content.place);
+        self.header.set_goes(!content.messages.is_empty());
         self.filling.set(true);
         self.resolve.set_visible(content.resolved.is_some());
         self.resolve.set_active(content.resolved == Some(true));
