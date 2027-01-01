@@ -101,7 +101,7 @@ def stop(get):
             try: os.kill(p,sg)
             except OSError: pass
         for _ in range(20):
-            if not get(): return
+            if not get(): time.sleep(1); return     # time for the session bus to notice, or the next start may fail
             time.sleep(.2)
 def pages(f):
     try: return int(re.search(r"<Pages>(\d+)",zipfile.ZipFile(f).read("docProps/app.xml").decode())[1])
