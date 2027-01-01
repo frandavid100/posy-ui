@@ -3,7 +3,7 @@ mod common;
 
 use adw::prelude::*;
 use common::settle;
-use gtk::AccessibleRelation;
+use gtk::{AccessibleProperty, AccessibleRelation};
 use posy_ui::{Tool, access};
 
 #[test]
@@ -62,4 +62,14 @@ fn access() {
     };
     assert!(tool("Moneda", "Formato de número"));
     assert!(!tool("Diapositiva", "Diapositiva"));
+
+    // El nombre de un lienzo llega aunque cambie varias veces seguidas, y nunca se queda vacío.
+    let name = access::SpokenName::default();
+    for cell in ["A1, 2.100 €", "A2, 2.100 €", "A3, 2.100 €"] {
+        name.set(&page, cell);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    settle();
+    assert_eq!(name.get(), "A3, 2.100 €");
+    assert!(gtk::test_accessible_has_property(&page, AccessibleProperty::Label));
 }

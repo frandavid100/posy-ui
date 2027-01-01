@@ -42,6 +42,8 @@ access::cycle_zones(&window, move || vec![documento(), panel.root.clone().upcast
 access::name_split(&present, "Presentar", "Opciones para presentar");
 // Algo que cambia lejos del foco.
 access::announce(&entry, "3 resultados");
+// Un lienzo que dice dónde se está (guardar `SpokenName` en el propio lienzo)
+self.spoken.set(self, "A10, 2.100 €");
 ```
 
 - F6 no hace nada dentro de un menú o de un diálogo, y se salta las zonas ocultas.

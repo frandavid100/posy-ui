@@ -1,6 +1,7 @@
 //! Lo que necesita quien usa la app con un lector de pantalla o sin ratón.
 use adw::prelude::*;
 use gtk::{gdk, glib, glib::translate::*};
+use std::{cell::RefCell, rc::Rc};
 
 /// Hace que un lector de pantalla diga `text`. Es para lo que cambia en otra parte, como el número de
 /// resultados de una búsqueda. Si lo que cambia es el nombre de lo enfocado, el lector ya lo dice, y
@@ -95,4 +96,50 @@ fn label_in(widget: &gtk::Widget) -> Option<gtk::Label> {
         return Some(label.clone());
     }
     std::iter::successors(widget.first_child(), |w| w.next_sibling()).filter(|w| !w.is::<gtk::Popover>()).find_map(|w| label_in(&w))
+}
+
+/// El nombre de un lienzo que cuenta dónde se está (la celda de una hoja, por ejemplo): cada vez
+/// que cambia, el lector de pantalla lo dice.
+///
+/// Orca calla un nombre que se parezca mucho al anterior («A10, 2.100 €» y «A11, 2.100 €»). Por eso
+/// se vacía primero, que no se oye, y el nuevo se pone un instante después: seguidos, Orca solo
+/// atendería al último y volvería a compararlo con el anterior.
+#[derive(Default)]
+pub struct SpokenName {
+    last: RefCell<String>,
+    pending: Rc<RefCell<Option<glib::SourceId>>>,
+}
+
+impl SpokenName {
+    const PAUSE: std::time::Duration = std::time::Duration::from_millis(50);
+
+    /// Pone el nombre, si no es el que ya tenía. Con una tecla mantenida solo se dice el último.
+    pub fn set(&self, widget: &impl IsA<gtk::Widget>, name: &str) {
+        if *self.last.borrow() == name {
+            return;
+        }
+        let first = self.last.replace(name.into()).is_empty();
+        if let Some(pending) = self.pending.take() {
+            pending.remove();
+        }
+        let widget = widget.as_ref();
+        if first {
+            widget.update_property(&[gtk::accessible::Property::Label(name)]);
+            return;
+        }
+        widget.update_property(&[gtk::accessible::Property::Label("")]);
+        let (weak, name, pending) = (widget.downgrade(), name.to_owned(), self.pending.clone());
+        let source = glib::timeout_add_local_once(Self::PAUSE, move || {
+            pending.take();
+            if let Some(widget) = weak.upgrade() {
+                widget.update_property(&[gtk::accessible::Property::Label(&name)]);
+            }
+        });
+        self.pending.replace(Some(source));
+    }
+
+    /// El último nombre puesto.
+    pub fn get(&self) -> String {
+        self.last.borrow().clone()
+    }
 }
