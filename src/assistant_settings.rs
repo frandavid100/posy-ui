@@ -100,9 +100,18 @@ pub fn restore(app: &str, saved: &str, run: impl FnOnce(Option<Account>) + 'stat
     let Some(account) = Account::load(saved) else { return run(None) };
     let (app, service) = (app.to_string(), account.service);
     glib::spawn_future_local(async move {
-        let key = if service == Service::Ollama { None } else { gio::spawn_blocking(move || keys::load(&app, service)).await.ok().and_then(Result::ok).flatten() };
+        let key = if service == Service::Ollama {
+            None
+        } else {
+            gio::spawn_blocking(move || keys::load(&app, service)).await.ok().and_then(|found| found.inspect_err(warn).ok()).flatten()
+        };
         run(Some(account.key(key)));
     });
+}
+
+/// Para quien lo mire en el registro del sistema. Nunca lleva la clave.
+fn warn(error: &keys::Error) {
+    glib::g_warning!("posy-ui", "The keyring does not keep the key of the assistant: {error}");
 }
 
 impl State {
@@ -213,7 +222,14 @@ impl State {
         let label = format!("{} · {}", self.label, if service == Service::Other { text("Other") } else { service.name() });
         glib::spawn_future_local(async move {
             let saved = gio::spawn_blocking(move || match key {
-                Some(key) => keys::save(&app, service, &key, &label),
+                // Algún llavero dice que sí y luego no la tiene: se comprueba antes de prometerlo.
+                Some(key) => {
+                    let kept = keys::save(&app, service, &key, &label).and_then(|()| keys::load(&app, service));
+                    match kept.inspect_err(warn)? {
+                        Some(found) if found == key => Ok(()),
+                        _ => Err(keys::Error::Missing).inspect_err(warn),
+                    }
+                }
                 None => keys::delete(&app, service),
             });
             let failed = !matches!(saved.await, Ok(Ok(())));

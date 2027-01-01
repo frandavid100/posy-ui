@@ -140,6 +140,28 @@ fn thread() {
     keyboard(&thread, &window, &content, &acts);
     thread.set(content.clone());
 
+    // Al pasar a otra línea, el campo crece y la primera sigue entera.
+    thread.focus();
+    let view = find(thread.root.upcast_ref(), &|w| w.is_mapped() && w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>().unwrap();
+    let line = view.height();
+    for letter in "Can you sum up the whole document for me, please?".chars() {
+        view.buffer().insert_at_cursor(&letter.to_string());
+        view.scroll_mark_onscreen(&view.buffer().get_insert());
+        let shown = view.vadjustment().unwrap();
+        glib::MainContext::default().iteration(true);
+        glib::MainContext::default().iteration(false);
+        assert!(view.height() == line || shown.value() == 0.0, "primera línea cortada: {}", shown.value());
+    }
+    settle();
+    let shown = view.vadjustment().unwrap();
+    assert!(view.height() > line && shown.value() == 0.0, "{line} {} {} {} {}", view.height(), shown.value(), shown.page_size(), shown.upper());
+    // Lo que ya no cabe sí se desplaza, hasta lo último.
+    view.buffer().set_text(&"A line\n".repeat(20));
+    view.scroll_mark_onscreen(&view.buffer().get_insert());
+    settle();
+    assert!(shown.value() > 0.0, "no se ve lo que se escribe");
+    thread.write("");
+
     // Lo que se está escribiendo sigue ahí cuando llega otra respuesta.
     thread.focus();
     thread.write(" Half ");

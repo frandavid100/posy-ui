@@ -68,7 +68,6 @@ struct State {
     send: gtk::Button,
     /// La respuesta que está llegando: su sitio y lo que lleva escrito.
     reply: RefCell<Option<(gtk::Box, String)>>,
-    spinner: gtk::Spinner,
     drawing: Cell<bool>,
     /// El final está a la vista: lo que llegue no lo tapa.
     following: Cell<bool>,
@@ -122,7 +121,6 @@ impl Assistant {
             hint,
             send,
             reply: RefCell::default(),
-            spinner: gtk::Spinner::builder().spinning(true).halign(gtk::Align::Start).build(),
             drawing: Cell::default(),
             following: Cell::new(true),
             cards: RefCell::default(),
@@ -193,9 +191,15 @@ impl Assistant {
     pub fn start(&self) {
         let state = &self.state;
         state.finish();
+        // Con «Reintentar» se va el botón que tenía el foco.
+        let retrying = state.problem.borrow().as_ref().is_some_and(|card| card.focus_child().is_some());
         state.clear_problem();
+        if retrying {
+            state.view.grab_focus();
+        }
         let place = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).halign(gtk::Align::Start).css_classes(["posy-answer"]).build();
-        place.append(&state.spinner);
+        // Uno nuevo cada vez: al volver a ponerlo, el de antes puede quedarse quieto.
+        place.append(&gtk::Spinner::builder().spinning(true).halign(gtk::Align::Start).build());
         state.add(&place);
         state.reply.replace(Some((place, String::new())));
         state.sync();
@@ -447,7 +451,6 @@ impl State {
         if let Some((place, text)) = self.reply.take()
             && text.trim().is_empty()
         {
-            place.remove(&self.spinner);
             self.talk.remove(&place);
         }
     }
@@ -534,6 +537,9 @@ impl Composer {
     }
 }
 
+/// Lo que crece el campo antes de tener que desplazarse.
+const TALLEST: i32 = 140;
+
 struct Writer {
     root: gtk::Box,
     view: gtk::TextView,
@@ -550,9 +556,20 @@ impl Writer {
             // Con la barra a la vista, una sola línea ocuparía el alto de la barra.
             .vscrollbar_policy(gtk::PolicyType::External)
             .propagate_natural_height(true)
-            .max_content_height(140)
+            .max_content_height(TALLEST)
             .hexpand(true)
             .build();
+        // Al crecer el campo, GTK conserva un rato el alto visible de antes y desplaza el texto como si no
+        // cupiera: la primera línea queda cortada.
+        writing.vadjustment().connect_value_changed(glib::clone!(
+            #[weak]
+            view,
+            move |shown| {
+                if shown.value() > 0.0 && view.measure(gtk::Orientation::Vertical, view.width()).1 <= TALLEST {
+                    shown.set_value(0.0);
+                }
+            }
+        ));
         let hint = gtk::Label::builder()
             .xalign(0.0)
             .ellipsize(gtk::pango::EllipsizeMode::End)

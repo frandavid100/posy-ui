@@ -123,18 +123,35 @@ fn conversation() {
         calls(&[("3", "replace", json!({ "text": "a" })), ("4", "replace", json!({ "text": "old" })), ("5", "replace", json!({ "text": "c" }))]),
         json!({ "content": "Done **now**" }),
         "401 Unauthorized".into(),
+        // Tres veces saturado antes de decirlo, y al reintentar, una.
+        "503 Busy".into(),
+        "503 Busy".into(),
+        "503 Busy".into(),
         "503 Busy".into(),
         json!({ "content": "Back" }),
         Value::Null,
         json!({ "content": "Last" }),
+        json!({ "content": "Again" }),
     ]);
-    let asked = || asked.recv_timeout(Duration::from_secs(5)).expect("no ha pedido nada")["messages"].as_array().unwrap().clone();
+    let asked = || {
+        let end = std::time::Instant::now() + Duration::from_secs(8);
+        loop {
+            match asked.try_recv() {
+                Ok(body) => return body["messages"].as_array().unwrap().clone(),
+                Err(_) if std::time::Instant::now() < end => settle(),
+                Err(_) => panic!("no ha pedido nada"),
+            }
+        }
+    };
     let chat = Rc::new(Assistant::new(&["Selection", "Document"]));
     let window = gtk::Window::builder().child(&chat.root).default_width(240).default_height(600).build();
     window.present();
     let log = Rc::new(RefCell::new(vec![]));
     let account = Account::new(Service::Ollama).base(&base).model("m");
     let conversation = Conversation::new(&chat, account.clone(), Doc(log.clone()));
+    let told = Rc::new(std::cell::Cell::new(0));
+    let count = told.clone();
+    conversation.connect_changed(move || count.set(count.get() + 1));
     settle();
     assert!(sees(&chat, "Nothing leaves this computer."));
     conversation.set_account(account.clone().model("big-cloud"));
@@ -179,9 +196,17 @@ fn conversation() {
     let busy = asked();
     assert_eq!(busy.last().unwrap(), &user("Document: one\n\nBusy"));
     assert!(busy.iter().all(|m| m["content"] != "Key"));
-    button(&chat.root, "Try Again").unwrap().emit_clicked();
+    assert!(button(&chat.root, "Try Again").is_none() && find(chat.root.upcast_ref(), &|w| w.is::<gtk::Spinner>()).is_some());
+    assert_eq!((asked(), asked()), (busy.clone(), busy.clone()));
     settle();
-    assert_eq!(asked(), busy);
+    assert!(sees(&chat, "Ollama is overloaded right now."));
+    let again = button(&chat.root, "Try Again").unwrap();
+    again.grab_focus();
+    again.emit_clicked();
+    settle();
+    assert!(view.has_focus());
+    assert_eq!((asked(), asked()), (busy.clone(), busy));
+    settle();
     assert!(sees(&chat, "Back"));
 
     // Al parar se queda lo que había llegado.
@@ -193,9 +218,42 @@ fn conversation() {
     let more = asked();
     assert_eq!(more[more.len() - 3..], [user("Long"), json!({ "role": "assistant", "content": "Half" }), user("More")]);
 
+    settle();
+    assert!(sees(&chat, "Last"));
+
+    // Al abrirla otro día se ve igual y sigue donde estaba.
+    let saved: Value = serde_json::from_str(&conversation.save().unwrap().to_string()).unwrap();
+    assert!(told.get() > 5);
+    let second = Rc::new(Assistant::new(&["Selection", "Document"]));
+    window.set_child(Some(&second.root));
+    let other = Conversation::new(&second, Account::new(Service::Mistral).model("m"), Doc(log.clone()));
+    assert!(!other.restore(&saved) && other.save().is_none());
+    let back = Conversation::new(&second, Account::new(Service::Ollama).base(&base).model("m"), Doc(log.clone()));
+    assert!(back.restore(&saved));
+    settle();
+    assert_eq!(back.save().unwrap(), saved);
+    assert_eq!(back.replies(), conversation.replies());
+    for text in ["Hi", "New a", "Rejected", "The document has changed", "Done now", "Long", "Half", "Last"] {
+        assert!(sees(&second, text), "{text}");
+    }
+    option(&second.root, "Accept").emit_clicked();
+    assert_eq!(log.take(), ["accept c"]);
+    back.ask("Go on");
+    let on = asked();
+    assert_eq!((&on[..more.len()], on.len()), (&more[..], more.len() + 2));
+    settle();
+    assert!(sees(&second, "Again"));
+    window.set_child(Some(&chat.root));
+    settle();
+
     // Otro servicio: no le llega nada de lo anterior, y el cambio sin contestar se quita.
     conversation.set_account(Account::new(Service::Mistral).model("m"));
     settle();
     assert_eq!(log.take(), ["discard c"]);
     assert!(sees(&chat, "is sent to Mistral") && !sees(&chat, "Long"));
+
+    // Sin la clave, que el llavero no ha dado, no se pregunta nada.
+    conversation.ask("Lost");
+    settle();
+    assert!(sees(&chat, "The Mistral key is missing.") && button(&chat.root, "Try Again").is_some());
 }

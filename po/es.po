@@ -420,8 +420,11 @@ msgstr "{service} no acepta la clave. Cámbiala en los ajustes del asistente."
 msgid "Your {service} account has no credit left."
 msgstr "Tu cuenta de {service} se ha quedado sin saldo."
 
-msgid "{service} is receiving too many requests. Wait a little and try again."
-msgstr "{service} está recibiendo demasiadas peticiones. Espera un poco y vuelve a intentarlo."
+msgid "{service} is overloaded right now. Try again in a while, or choose another model in the assistant settings."
+msgstr "{service} está saturado ahora mismo. Vuelve a intentarlo dentro de un rato o elige otro modelo en los ajustes del asistente."
+
+msgid "You have reached a limit of {service}. Wait a little, or choose another model in the assistant settings."
+msgstr "Has llegado a un límite de {service}. Espera un poco o elige otro modelo en los ajustes del asistente."
 
 msgid "This is too long for the model. Select only a part, or start a new conversation."
 msgstr "Es demasiado largo para el modelo. Selecciona solo una parte o empieza otra conversación."
@@ -494,6 +497,9 @@ msgstr "Lo que escribas y la parte del documento que elijas se envían a {servic
 
 msgid "The key could not be saved in the system keyring: you will have to write it again next time."
 msgstr "La clave no se ha podido guardar en el llavero del sistema: tendrás que volver a escribirla la próxima vez."
+
+msgid "The {service} key is missing. Write it in the assistant settings."
+msgstr "Falta la clave de {service}. Escríbela en los ajustes del asistente."
 
 msgid "The key is saved in the system keyring, not in your documents."
 msgstr "La clave se guarda en el llavero del sistema, no en tus documentos."

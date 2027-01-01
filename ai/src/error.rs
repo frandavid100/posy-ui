@@ -11,8 +11,10 @@ pub enum Error {
     Key,
     /// Se ha acabado el saldo o el límite de gasto.
     Credit,
-    /// Demasiadas peticiones, o el servicio está saturado. Con cuánto esperar, si lo dice.
+    /// El servicio está saturado. Con cuánto esperar, si lo dice.
     Busy(Option<Duration>),
+    /// Se ha llegado a un límite de peticiones, con lo que dice el servicio.
+    Limit(String),
     /// El documento o la conversación no caben en el modelo.
     TooLong,
     /// Ese modelo no existe, o la dirección no es la de un servicio.
@@ -44,7 +46,7 @@ impl std::error::Error for Error {}
 impl Error {
     /// Volver a intentarlo igual puede servir.
     pub fn is_passing(&self) -> bool {
-        matches!(self, Self::Busy(_) | Self::Offline | Self::LocalOff | Self::Timeout | Self::Broken | Self::Service(_))
+        matches!(self, Self::Busy(_) | Self::Limit(_) | Self::Offline | Self::LocalOff | Self::Timeout | Self::Broken | Self::Service(_))
     }
 
     /// Por el código de la respuesta y lo que trae.
@@ -63,12 +65,18 @@ impl Error {
             402 => Self::Credit,
             // Google dice que la clave no vale con un 400.
             400 if any(&["api_key_invalid", "api key not valid", "invalid api key"]) => Self::Key,
+            // Google habla de «billing» en cualquier límite, también en los gratuitos.
+            429 if kind.contains("resource_exhausted") => Self::Limit(clean(said, key)),
             400 | 429 if any(&["insufficient_quota", "credit balance", "billing", "spend limit"]) => Self::Credit,
             413 => Self::TooLong,
             400 | 422 | 429 if any(&["context_length", "context length", "context window", "prompt is too long", "too large", "maximum context"]) => Self::TooLong,
             404 => Self::Model,
-            429 | 503 | 529 => Self::Busy(wait),
-            _ => Self::service(said, status, key),
+            429 => Self::Limit(clean(said, key)),
+            503 | 529 => Self::Busy(wait),
+            _ => {
+                let said = clean(said, key);
+                Self::Service(if said.is_empty() { format!("HTTP {status}") } else { said })
+            }
         }
     }
 
@@ -86,15 +94,6 @@ impl Error {
         Self::from_status(status, &serde_json::json!({ "error": error }).to_string(), None, key)
     }
 
-    fn service(said: &str, status: u16, key: Option<&Key>) -> Self {
-        let said = match key {
-            Some(key) => said.replace(key.reveal(), "…"),
-            None => said.into(),
-        };
-        let said: String = said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
-        Self::Service(if said.is_empty() { format!("HTTP {status}") } else { said })
-    }
-
     pub(crate) fn from_net(error: &ureq::Error, account: &Account) -> Self {
         use std::io::ErrorKind;
         match error {
@@ -106,6 +105,15 @@ impl Error {
             _ => Self::Offline,
         }
     }
+}
+
+/// Lo que dice el servicio, en una línea, sin la clave y sin alargarse.
+fn clean(said: &str, key: Option<&Key>) -> String {
+    let said = match key {
+        Some(key) => said.replace(key.reveal(), "…"),
+        None => said.into(),
+    };
+    said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect()
 }
 
 #[cfg(test)]
@@ -123,6 +131,10 @@ mod tests {
         assert_eq!(of(400, r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 9 tokens"}}"#), Error::TooLong);
         assert_eq!(of(404, r#"{"error":"model 'x' not found"}"#), Error::Model);
         assert_eq!(of(529, ""), Error::Busy(None));
+        let google =
+            r#"[{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.\n Retry in 9s.","status":"RESOURCE_EXHAUSTED"}}]"#;
+        assert_eq!(of(429, google), Error::Limit("You exceeded your current quota, please check your plan and billing details. Retry in 9s.".into()));
+        assert_eq!(of(503, r#"[{"error":{"code":503,"message":"The model is overloaded.","status":"UNAVAILABLE"}}]"#), Error::Busy(None));
         assert_eq!(of(500, "<html>"), Error::Service("HTTP 500".into()));
         assert_eq!(of(400, r#"{"object":"error","message":"mal:\n la clave sk-9"}"#), Error::Service("mal: la clave …".into()));
     }
