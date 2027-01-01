@@ -7,7 +7,6 @@ use std::{
 use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{
-    cards,
     i18n::{fill, text},
     keys,
     rows::{self, List, Rows},
@@ -175,7 +174,13 @@ impl Review {
         review
     }
 
+    /// Los tipos del filtro. Si son los de antes y solo cambian sus textos, el filtro sigue como estaba.
     pub fn set_kinds(&self, kinds: Vec<Kind>) {
+        let same = self.state.kinds.borrow().iter().map(|k| &k.name).eq(kinds.iter().map(|k| &k.name));
+        if same {
+            self.state.kinds.replace(kinds);
+            return self.state.rebuild();
+        }
         let names: Vec<&str> = std::iter::once(text("All")).chain(kinds.iter().map(|k| k.name.as_str())).collect();
         self.state.filling.set(true);
         self.state.filter.set_model(Some(&gtk::StringList::new(&names)));
@@ -195,6 +200,13 @@ impl Review {
     /// Enseña solo un tipo, o todos con `None`.
     pub fn set_filter(&self, kind: Option<usize>) {
         self.state.filter.set_selected(kind.map_or(0, |k| k as u32 + 1));
+    }
+
+    /// Abre el filtro a un tipo, si no se ve: con «Todos» no cambia nada.
+    pub fn show_kind(&self, kind: usize) {
+        if !matches!(self.state.filter.selected(), 0 | gtk::INVALID_LIST_POSITION) {
+            self.set_filter(Some(kind));
+        }
     }
 
     /// Lleva la vista y el foco a una tarjeta. Devuelve si está en la lista.
@@ -406,11 +418,14 @@ impl State {
             card.append(&self.composer(&finding.id, &buffer));
         }
         if deciding {
-            card.add_css_class("deciding");
-            let names: Vec<&str> = finding.actions.iter().map(|(_, name)| name.as_str()).collect();
-            for (button, (key, _)) in cards::options(&card, &names).iter().zip(&finding.actions) {
-                self.connect(button, Act::Do(finding.id.clone(), key));
+            // Como en las correcciones de Leaf: se reparten la línea.
+            let line = gtk::Box::builder().spacing(6).homogeneous(true).css_classes(["posy-acts"]).build();
+            for (key, name) in &finding.actions {
+                let button = gtk::Button::builder().label(name).can_shrink(true).build();
+                self.connect(&button, Act::Do(finding.id.clone(), key));
+                line.append(&button);
             }
+            card.append(&line);
         }
         card
     }
