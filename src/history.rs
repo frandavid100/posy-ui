@@ -8,6 +8,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 
 use crate::{
+    access,
     i18n::{fill as fill_text, text},
     keys,
 };
@@ -102,8 +103,7 @@ impl History {
             popover.insert_action_group("posy-history", Some(&group));
 
             let (Some(body), Some(arrow)) = (button.first_child(), button.last_child()) else { continue };
-            body.update_property(&[gtk::accessible::Property::Label(name)]);
-            arrow.update_property(&[gtk::accessible::Property::Label(list)]);
+            access::name_split(&button, name, list);
             body.bind_property("sensitive", &arrow, "sensitive").sync_create().build();
             // Se llena antes de abrirse: si no, el foco del teclado se pierde con las filas viejas.
             if let Some(arrow) = arrow.downcast_ref::<gtk::MenuButton>() {
@@ -147,11 +147,7 @@ impl History {
         self.redo.set_tooltip_text(Some(&tooltip));
         self.redo.set_dropdown_tooltip(list);
         self.redo.set_detailed_action_name(&self.redo_action());
-        for (part, name) in [(self.redo.first_child(), name), (self.redo.last_child(), list)] {
-            if let Some(part) = part {
-                part.update_property(&[gtk::accessible::Property::Label(name)]);
-            }
-        }
+        access::name_split(&self.redo, name, list);
         self.set_room(self.room.get());
     }
 

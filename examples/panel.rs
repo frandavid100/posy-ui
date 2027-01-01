@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{cairo, gdk, glib, graphene};
+use gtk::{cairo, gdk, gio, glib, graphene};
 use posy_ui::{
     Sidebar, View, icons,
     outline::Item,
@@ -13,7 +13,7 @@ use posy_ui::{
 };
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("io.github.frandavid100.posy.panel").flags(gtk::gio::ApplicationFlags::NON_UNIQUE).build();
+    let app = adw::Application::builder().application_id("io.github.frandavid100.posy.panel").flags(gio::ApplicationFlags::NON_UNIQUE).build();
     app.connect_activate(build);
     app.run()
 }
@@ -289,6 +289,7 @@ fn fill_outline(sidebar: &Sidebar, petal: bool, names: &[&str; 4]) {
             item("TablaGastos", Some(icons::TABLE), 1, Some(0)),
             item("Gasto por mes", chart, 1, Some(1)),
             item("Presupuesto", Some("user-bookmarks-symbolic"), 1, Some(2)),
+            item("Gastos_de_la_comunidad_sin_impuestos", Some("user-bookmarks-symbolic"), 1, Some(2)),
             item(names[1], None, 0, None),
             item("TablaPlantas", Some(icons::TABLE), 1, Some(0)),
             item(names[2], None, 0, None),
@@ -297,6 +298,31 @@ fn fill_outline(sidebar: &Sidebar, petal: bool, names: &[&str; 4]) {
         ]);
     }
     sidebar.outline.connect_activated(|id| println!("ir a {id}"));
+    // Solo los nombres de celdas tienen menú.
+    let root = sidebar.outline.root.downgrade();
+    let named = |id: &str| id.ends_with("Presupuesto") || id.ends_with("impuestos");
+    sidebar.outline.connect_menu(named, move |id, x, y| {
+        let Some(root) = root.upgrade() else { return };
+        println!("menú de {id}");
+        let menu = gio::Menu::new();
+        menu.append(Some("Editar…"), Some("nombre.editar"));
+        menu.append(Some("Eliminar"), Some("nombre.eliminar"));
+        let popover = gtk::PopoverMenu::from_model(Some(&menu));
+        let actions = gio::SimpleActionGroup::new();
+        actions.add_action_entries(["editar", "eliminar"].map(|name| gio::ActionEntry::builder(name).activate(move |_: &gio::SimpleActionGroup, _, _| println!("{name}")).build()));
+        popover.insert_action_group("nombre", Some(&actions));
+        popover.set_parent(&root);
+        popover.set_has_arrow(false);
+        popover.set_halign(gtk::Align::Start);
+        popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        popover.connect_closed(|popover| {
+            println!("menú cerrado");
+            // La acción elegida llega después de cerrarse.
+            let popover = popover.clone();
+            glib::idle_add_local_once(move || popover.unparent());
+        });
+        popover.popup();
+    });
 }
 
 fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
