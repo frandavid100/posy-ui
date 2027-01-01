@@ -374,6 +374,13 @@ let state = keys::state(key, state);
   (Control+Cmd+F, porque F11 enseña el escritorio). Siguen con Control las pestañas, las hojas (Re Pág y
   Av Pág), Ctrl+Espacio y Ctrl+M, porque allí Cmd con esas teclas es del sistema.
 
+## Reducir movimiento
+
+`animates(&widget)` dice si hay que animar los movimientos propios de la app: no, si en el sistema están apagadas
+las animaciones o se ha pedido «Reducir movimiento» (GNOME 50). Sustituye a `is_gtk_enable_animations` y a
+`adw::is_animations_enabled`. Se llama en cada movimiento y no hace falta subir la versión de GTK: en las
+anteriores a la 4.22, que no tienen esa opción, solo mira las animaciones.
+
 ## Acerca de
 
 ```rust
