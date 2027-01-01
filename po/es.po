@@ -327,9 +327,6 @@ msgstr "Tus cambios no se están guardando: {e}"
 msgid "The file is no longer in its folder."
 msgstr "El archivo ya no está en su carpeta."
 
-msgid "Assistant"
-msgstr "Asistente"
-
 msgid "What the Assistant Reads"
 msgstr "Lo que lee el asistente"
 

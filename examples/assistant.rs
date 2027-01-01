@@ -6,7 +6,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 use posy_ui::{
-    Assistant, Sidebar, View,
+    Assistant,
     assistant::{Act, Decision, Proposal},
 };
 
@@ -31,10 +31,9 @@ fn build(app: &adw::Application) {
         settings(&window);
         return;
     }
-    let sidebar = Sidebar::new("Páginas");
-    sidebar.header.set_show_end_title_buttons(false);
-    sidebar.header.pack_start(&gtk::ToggleButton::builder().icon_name("edit-find-symbolic").build());
-    sidebar.header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&gtk::gio::Menu::new()).build());
+    let header = adw::HeaderBar::builder().show_end_title_buttons(false).title_widget(&adw::WindowTitle::new("Revisión", "")).build();
+    header.pack_start(&gtk::ToggleButton::builder().icon_name("edit-find-symbolic").build());
+    header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&gtk::gio::Menu::new()).build());
     let (whole, ideas): (_, [&str; 3]) = match env("APP").as_str() {
         "stem" => ("Hoja", ["Explicar la fórmula", "Escribir una fórmula", "Buscar errores"]),
         "petal" => ("Presentación", ["Corregir", "Acortar", "Traducir"]),
@@ -59,8 +58,8 @@ fn build(app: &adw::Application) {
             _ => {}
         }
     });
-    sidebar.set_assistant(Some(chat.root.upcast_ref()));
-    sidebar.show(View::Assistant);
+    let sidebar = adw::ToolbarView::builder().content(&chat.root).build();
+    sidebar.add_top_bar(&header);
     let proposal = |title: &str, text: &str, detail: &str| Proposal { id: title.into(), title: title.into(), text: text.into(), detail: detail.into() };
     let answer = |said: &str, reply: &str| {
         chat.say(said);
@@ -117,11 +116,10 @@ fn build(app: &adw::Application) {
             chat.propose(&proposal("Texto cambiado", "El primer sábado de cada mes, a las diez, limpiamos juntos la orilla. ¿Te apuntas?", "Página 4"));
         }
     }
-    let split =
-        adw::OverlaySplitView::builder().sidebar(&sidebar.root).content(&gtk::Box::default()).min_sidebar_width(f64::from(width)).max_sidebar_width(f64::from(width)).build();
+    let split = adw::OverlaySplitView::builder().sidebar(&sidebar).content(&gtk::Box::default()).min_sidebar_width(f64::from(width)).max_sidebar_width(f64::from(width)).build();
     window.set_content(Some(&split));
     window.connect_destroy(move |_| {
-        let _ = (&sidebar, &chat);
+        let _ = &chat;
     });
     window.present();
 }
