@@ -15,6 +15,8 @@ out=$(cd "$out" && pwd)
 version=$(pkg-config --modversion gtk4)
 case $(uname -s) in
 Darwin)
+    # Como los paquetes de Homebrew: que sirva desde la primera versión de este macOS.
+    export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-$(sw_vers -productVersion | cut -d. -f1).0}
     installed=$(pkg-config --variable=libdir gtk4)/libgtk-4.1.dylib
     options=(-Dmacos-backend=true -Dx11-backend=false -Dmedia-gstreamer=disabled -Dvulkan=disabled) ;;
 *)
