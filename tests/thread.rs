@@ -17,6 +17,91 @@ fn sees(root: &impl IsA<gtk::Widget>, text: &str) -> bool {
     find(root.upcast_ref(), &|w| w.is_mapped() && w.downcast_ref::<gtk::Label>().is_some_and(|l| l.label() == text)).is_some()
 }
 
+/// A cada mensaje, que es donde está su menú, se llega con el teclado, y de ninguno se pierde el foco.
+fn keyboard(thread: &Thread, window: &adw::Window, content: &Content, acts: &RefCell<Vec<Act>>) {
+    use gtk::DirectionType::{Down, TabBackward, TabForward, Up};
+    let at = || gtk::prelude::GtkWindowExt::focus(window).map(|w| w.widget_name().to_string()).unwrap_or_default();
+    let go = |way, to: &str| {
+        window.child_focus(way);
+        assert_eq!(at(), to, "{way:?}");
+    };
+    thread.focus();
+    settle();
+    let field = at();
+    go(TabBackward, "2");
+    go(TabBackward, "1");
+    window.child_focus(TabBackward);
+    assert!(
+        gtk::prelude::GtkWindowExt::focus(window).unwrap().is::<gtk::ToggleButton>() || thread.root.first_child().unwrap().focus_child().is_some(),
+        "no se sale hacia la cabecera"
+    );
+    go(TabForward, "1");
+    go(TabForward, "2");
+    go(Up, "1");
+    go(Down, "2");
+    go(TabForward, &field);
+
+    // Con muchos, el que tiene el foco se ve, y se queda en su sitio aunque cambien las fechas.
+    let many = |when: &str, count: usize| {
+        let one =
+            |i: usize| Message { id: format!("m{i}"), author: "Ana".into(), when: when.into(), text: "Text".into(), more: vec![("edit", "Edit".into())], ..Default::default() };
+        Content { messages: (0..count).map(one).collect(), ..content.clone() }
+    };
+    thread.set(many("now", 14));
+    settle();
+    let talk = find(thread.root.upcast_ref(), &|w| w.has_css_class("posy-chat")).unwrap();
+    let scroll = talk.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>().unwrap();
+    let whole = || {
+        let it = gtk::prelude::GtkWindowExt::focus(window).unwrap().compute_bounds(&scroll).unwrap();
+        it.y() >= 0.0 && it.y() + it.height() <= scroll.height() as f32
+    };
+    go(TabBackward, "m13");
+    for i in (7..13).rev() {
+        go(Up, &format!("m{i}"));
+    }
+    settle();
+    assert!(whole(), "no se ve el mensaje con el foco");
+    let before = scroll.vadjustment().value();
+    thread.set(many("1 min", 14));
+    settle();
+    assert_eq!((at().as_str(), scroll.vadjustment().value()), ("m7", before));
+
+    // El menú, con el teclado: al cerrarlo se vuelve al mensaje.
+    let popover = || find(thread.root.upcast_ref(), &|w| w.is::<gtk::PopoverMenu>() && w.is_mapped() && w.parent().as_ref() == Some(thread.root.upcast_ref()));
+    let open = || {
+        let keys = gtk::prelude::GtkWindowExt::focus(window).unwrap().observe_controllers();
+        let keys = (0..keys.n_items()).find_map(|i| keys.item(i).and_downcast::<gtk::EventControllerKey>()).unwrap();
+        keys.emit_by_name::<bool>("key-pressed", &[&glib::translate::IntoGlib::into_glib(gtk::gdk::Key::Menu), &0u32, &gtk::gdk::ModifierType::empty()]);
+        settle();
+        popover().expect("no se abre el menú").downcast::<gtk::PopoverMenu>().unwrap()
+    };
+    open().popdown();
+    settle();
+    assert!(popover().is_none() && at() == "m7");
+    let entry = find(open().upcast_ref(), &|w| w.type_().name() == "GtkModelButton").unwrap();
+    entry.activate();
+    settle();
+    assert_eq!((acts.take(), at().as_str()), (vec![Act::DoTo("m7".into(), "edit")], "m7"));
+
+    // Con el ratón, el foco sigue en lo que se escribe.
+    thread.focus();
+    let message = find(&talk, &|w| w.widget_name() == "m7").unwrap().observe_controllers();
+    let click = (0..message.n_items()).find_map(|i| message.item(i).and_downcast::<gtk::GestureClick>()).unwrap();
+    click.emit_by_name::<()>("pressed", &[&1i32, &5.0f64, &5.0f64]);
+    settle();
+    popover().expect("no se abre con el ratón").downcast::<gtk::PopoverMenu>().unwrap().popdown();
+    settle();
+    assert_eq!(at(), field);
+    go(TabBackward, "m13");
+
+    // Si el mensaje se borra, al campo; y sin campo, a volver.
+    thread.set(many("now", 7));
+    assert_eq!(at(), field);
+    go(TabBackward, "m6");
+    thread.set(Content { hint: None, ..many("now", 3) });
+    assert!(tip(&thread.root, "Back").unwrap().has_focus());
+}
+
 #[test]
 fn thread() {
     unsafe { std::env::set_var("LANGUAGE", "en") };
@@ -52,14 +137,8 @@ fn thread() {
     // El autor de lo propio sobra: está a la derecha y en color.
     assert!(sees(&thread.root, "Author 1") && !sees(&thread.root, "Author 2") && sees(&thread.root, "<b>Text</b> 2"));
 
-    // Con el teclado se llega a cada mensaje, que es donde está su menú.
-    thread.focus();
-    settle();
-    let focused = |class: &str| gtk::prelude::GtkWindowExt::focus(&window).is_some_and(|w| w.has_css_class(class));
-    window.child_focus(gtk::DirectionType::TabBackward);
-    assert!(focused("posy-said"), "no se llega al último mensaje");
-    window.child_focus(gtk::DirectionType::TabBackward);
-    assert!(focused("posy-answer"), "no se llega al mensaje anterior");
+    keyboard(&thread, &window, &content, &acts);
+    thread.set(content.clone());
 
     // Lo que se está escribiendo sigue ahí cuando llega otra respuesta.
     thread.focus();
