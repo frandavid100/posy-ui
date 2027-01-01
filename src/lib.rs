@@ -5,6 +5,7 @@ pub mod assistant;
 #[cfg(feature = "ai")]
 pub mod assistant_settings;
 pub mod bar;
+pub mod cards;
 #[cfg(feature = "ai")]
 pub mod conversation;
 mod customize;

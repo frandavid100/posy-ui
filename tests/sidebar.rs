@@ -396,6 +396,23 @@ fn review(sidebar: &Sidebar, root: &gtk::Widget) {
     tip(root, "End Comparison").emit_clicked();
     assert_eq!(acts.take(), [Act::EndComparison]);
 
+    // Las opciones de una tarjeta, una debajo de otra y enteras en el panel más estrecho.
+    let word = Finding {
+        id: "w".into(),
+        title: "abejorro5".into(),
+        actions: vec![("apply", "Aplicar".into()), ("ignore", "Ignorar".into())],
+        more: vec![("all", "Ignorar todas".into())],
+        ..Default::default()
+    };
+    sidebar.review.set(vec![word, comment.clone()]);
+    settle();
+    let (apply, ignore, go) = (button(root, "Aplicar").unwrap(), button(root, "Ignorar").unwrap(), tip(root, "Go to This Place"));
+    let place = |w: &gtk::Button| w.compute_bounds(root).unwrap();
+    assert_eq!(place(&apply).x(), place(&ignore).x());
+    assert!(place(&apply).y() + place(&apply).height() <= place(&ignore).y() && place(&go).y() < place(&apply).y());
+    sidebar.review.set(vec![comment.clone()]);
+    settle();
+
     button(root, "Reply").unwrap().emit_clicked();
     settle();
     let view = || find(root, &|w| w.is::<gtk::TextView>()).and_downcast::<gtk::TextView>();

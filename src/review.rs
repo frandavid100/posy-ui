@@ -7,6 +7,7 @@ use std::{
 use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{
+    cards,
     i18n::{fill, text},
     keys,
     rows::{self, List, Rows},
@@ -355,7 +356,19 @@ impl State {
         let go = gtk::Button::builder().child(&body).tooltip_text(text("Go to This Place")).css_classes(["flat", "posy-go"]).build();
         go.update_property(&[gtk::accessible::Property::Label(&[finding.title.as_str(), &finding.text, &finding.detail, &finding.problem].join(". "))]);
         self.connect(&go, Act::Go(finding.id.clone()));
-        card.append(&go);
+        // Con botones propios, ⋮ va arriba: abajo solo hay opciones.
+        let deciding = !finding.actions.is_empty();
+        if deciding && !finding.more.is_empty() {
+            let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            go.set_hexpand(true);
+            let more = self.more(finding);
+            more.set_valign(gtk::Align::Start);
+            top.append(&go);
+            top.append(&more);
+            card.append(&top);
+        } else {
+            card.append(&go);
+        }
         for reply in &finding.replies {
             card.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
             let block = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["posy-reply"]).build();
@@ -368,11 +381,6 @@ impl State {
         }
 
         let line = gtk::Box::builder().spacing(6).css_classes(["posy-acts"]).build();
-        for (key, name) in &finding.actions {
-            let button = gtk::Button::builder().label(name).can_shrink(true).build();
-            self.connect(&button, Act::Do(finding.id.clone(), key));
-            line.append(&button);
-        }
         let writing = self.draft.borrow().as_ref().filter(|(id, _)| *id == finding.id).map(|(_, buffer)| buffer.clone());
         if finding.can_reply {
             let reply = gtk::Button::builder().label(text("Reply")).css_classes(["flat"]).visible(writing.is_none()).build();
@@ -387,7 +395,7 @@ impl State {
             ));
             line.append(&reply);
         }
-        if !finding.more.is_empty() {
+        if !deciding && !finding.more.is_empty() {
             line.append(&gtk::Box::builder().hexpand(true).build());
             line.append(&self.more(finding));
         }
@@ -396,6 +404,13 @@ impl State {
         }
         if let Some(buffer) = writing {
             card.append(&self.composer(&finding.id, &buffer));
+        }
+        if deciding {
+            card.add_css_class("deciding");
+            let names: Vec<&str> = finding.actions.iter().map(|(_, name)| name.as_str()).collect();
+            for (button, (key, _)) in cards::options(&card, &names).iter().zip(&finding.actions) {
+                self.connect(button, Act::Do(finding.id.clone(), key));
+            }
         }
         card
     }
