@@ -45,6 +45,9 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-cards { padding: 2px 6px 8px; }
 .posy-finding { background: alpha(@window_fg_color, 0.05); border-radius: 8px; padding: 6px; }
 .posy-finding.resolved .posy-go, .posy-finding.resolved .posy-reply { opacity: 0.6; }
+/* «Aplicar», «Ignorar» y ⋮ caben en el panel más estrecho. */
+.posy-finding > .posy-acts button { padding-left: 9px; padding-right: 9px; }
+.posy-finding > .posy-acts menubutton > button { padding-left: 5px; padding-right: 5px; }
 .posy-go { padding: 4px; font-weight: normal; border-radius: 6px; }
 .posy-reply, .posy-composer { padding: 4px; }
 .posy-all { padding: 0 6px 8px; }
