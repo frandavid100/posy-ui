@@ -61,8 +61,7 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-chat { padding: 2px 10px 10px; }
 .posy-said { background: @accent_bg_color; color: @accent_fg_color; border-radius: 12px; padding: 7px 10px; margin-left: 28px; }
 .posy-said selection { background: alpha(@accent_fg_color, 0.3); color: @accent_fg_color; }
-.posy-answer { background: alpha(@window_fg_color, 0.08); border-radius: 12px; padding: 7px 10px; margin-right: 14px; }
-.posy-answer:dir(rtl) { margin-right: 0; margin-left: 14px; }
+.posy-answer { background: alpha(@window_fg_color, 0.08); border-radius: 12px; padding: 7px 10px; }
 .posy-said:dir(rtl) { margin-left: 0; margin-right: 28px; }
 .posy-chat .posy-finding { background: alpha(@window_fg_color, 0.08); border-radius: 12px; }
 .posy-proposal { background: alpha(@window_fg_color, 0.08); border-radius: 12px; }
