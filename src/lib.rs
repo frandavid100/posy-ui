@@ -44,6 +44,8 @@ pub use losses::LossesButton;
 pub use menu::{ElementMenu, LazyMenu, Page};
 pub use motion::animates;
 pub use palette::{Color, Palette};
+/// Guardar archivos sin poder perder el que había.
+pub use posy_disk as disk;
 pub use search::Search;
 pub use sidebar::{Sidebar, View};
 pub use watch::{FileWatch, Stamp};
