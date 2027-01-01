@@ -6,7 +6,12 @@
 //!
 //! Lo que no se puede usar se ve en gris. Un submenú se pone en gris solo, cuando no queda nada
 //! utilizable dentro: la app solo tiene que activar y desactivar sus acciones.
-use gtk::{gdk, glib, prelude::*};
+//!
+//! Crear los menús al abrir la ventana cuesta más que el resto de la barra: `LazyMenu` y
+//! `fill_when_opened` los dejan para la primera vez que se abren.
+use std::{cell::Cell, rc::Rc};
+
+use gtk::{gdk, gio, glib, prelude::*};
 
 use crate::{i18n::text, style};
 
@@ -24,14 +29,16 @@ pub struct ElementMenu {
     stack: gtk::Stack,
     home: Page,
     insert: Page,
+    /// Lo que se hace cada vez que se abre, antes de medirlo.
+    prepare: Rc<dyn Fn()>,
 }
 
 impl ElementMenu {
     pub fn new(title: &str) -> Self {
-        style::install();
-        let popover = gtk::Popover::builder().position(gtk::PositionType::Top).css_classes(["posy-menu"]).build();
-        popover.update_property(&[gtk::accessible::Property::Label(title)]);
+        Self::inside(empty(title), title)
+    }
 
+    fn inside(popover: gtk::Popover, title: &str) -> Self {
         let back = gtk::Button::builder().icon_name("go-previous-symbolic").css_classes(["flat"]).tooltip_text(text("Back")).visible(false).valign(gtk::Align::Center).build();
         back.update_property(&[gtk::accessible::Property::Label(text("Back"))]);
         let label = gtk::Label::builder().label(title).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build();
@@ -89,40 +96,38 @@ impl ElementMenu {
             }
         ));
         popover.add_controller(keys);
+        let prepare: Rc<dyn Fn()> = Rc::new(glib::clone!(
+            #[weak]
+            popover,
+            #[weak]
+            scroll,
+            #[weak]
+            header,
+            #[weak]
+            footer,
+            #[weak]
+            stack,
+            move || {
+                footer.set_visible(footer.last_child().is_some_and(|body| body.first_child().is_some()));
+                refresh(&stack);
+                // GTK no abre un menú más alto que el sitio que tiene: se desplaza la parte central.
+                let window = popover.root().map_or(800, |root| root.height());
+                let fixed = [header.upcast_ref::<gtk::Widget>(), footer.upcast_ref()].map(|w| w.measure(gtk::Orientation::Vertical, -1).1);
+                scroll.set_max_content_height((window - AROUND - fixed[0] - fixed[1]).max(MIN_HEIGHT));
+            }
+        ));
         // Después de los avisos de la app, que puede llenar un submenú al abrirse el menú.
-        popover.connect_local(
-            "show",
-            true,
-            glib::clone!(
-                #[weak]
-                popover,
-                #[weak]
-                scroll,
-                #[weak]
-                header,
-                #[weak]
-                footer,
-                #[weak]
-                stack,
-                #[upgrade_or]
-                None,
-                move |_| {
-                    footer.set_visible(footer.last_child().is_some_and(|body| body.first_child().is_some()));
-                    refresh(&stack);
-                    // GTK no abre un menú más alto que el sitio que tiene: se desplaza la parte central.
-                    let window = popover.root().map_or(800, |root| root.height());
-                    let fixed = [header.upcast_ref::<gtk::Widget>(), footer.upcast_ref()].map(|w| w.measure(gtk::Orientation::Vertical, -1).1);
-                    scroll.set_max_content_height((window - AROUND - fixed[0] - fixed[1]).max(MIN_HEIGHT));
-                    None
-                }
-            ),
-        );
+        let ready = prepare.clone();
+        popover.connect_local("show", true, move |_| {
+            ready();
+            None
+        });
         popover.connect_closed(glib::clone!(
             #[weak]
             stack,
             move |_| stack.set_visible_child_full(HOME, gtk::StackTransitionType::None)
         ));
-        Self { popover, title: title.into(), stack, home, insert }
+        Self { popover, title: title.into(), stack, home, insert, prepare }
     }
 
     pub fn title(&self) -> &str {
@@ -131,12 +136,7 @@ impl ElementMenu {
 
     /// El botón de la barra que abre este menú hacia arriba.
     pub fn button(&self, icon: &str) -> gtk::MenuButton {
-        let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        content.append(&gtk::Image::from_icon_name(icon));
-        content.append(&gtk::Image::from_icon_name("pan-up-symbolic"));
-        let button = gtk::MenuButton::builder().child(&content).direction(gtk::ArrowType::Up).tooltip_text(&self.title).popover(&self.popover).css_classes(["flat"]).build();
-        button.update_property(&[gtk::accessible::Property::Label(&self.title)]);
-        button
+        button(icon, &self.title, &self.popover)
     }
 
     /// Vuelve a mirar qué submenús van en gris. Al abrir el menú y al cambiar una acción ya se hace
@@ -177,6 +177,69 @@ impl ElementMenu {
         ));
         page
     }
+}
+
+/// Un `ElementMenu` que se crea la primera vez que se abre. Se pone en la barra con `Tool::lazy_menu`.
+pub struct LazyMenu {
+    /// Vacío hasta que se abre. Sirve para saber cuándo se cierra.
+    pub popover: gtk::Popover,
+    title: String,
+}
+
+impl LazyMenu {
+    /// `fill` pone en el menú lo mismo que se pondría en uno normal.
+    pub fn new(title: &str, fill: impl FnOnce(&ElementMenu) + 'static) -> Self {
+        let (popover, name) = (empty(title), title.to_owned());
+        fill_when_opened(&popover, move |popover| {
+            let menu = ElementMenu::inside(popover.clone(), &name);
+            fill(&menu);
+            // El aviso de que se abre ya ha salido, sin nadie que lo esperase.
+            (menu.prepare)();
+        });
+        Self { popover, title: title.into() }
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn button(&self, icon: &str) -> gtk::MenuButton {
+        button(icon, &self.title, &self.popover)
+    }
+}
+
+/// Llama a `fill` la primera vez que se abre `popover`, antes de medirlo.
+pub fn fill_when_opened<P: IsA<gtk::Popover> + IsA<gtk::Widget>>(popover: &P, fill: impl FnOnce(&P) + 'static) {
+    let fill = Cell::new(Some(fill));
+    popover.connect_realize(move |popover| {
+        if let Some(fill) = fill.take() {
+            fill(popover);
+        }
+    });
+}
+
+/// El menú de `model` en `button`, como `set_menu_model`, pero sin crear sus filas hasta que se abre.
+pub fn set_lazy_menu_model(button: &gtk::MenuButton, model: &impl IsA<gio::MenuModel>) {
+    let (popover, model) = (gtk::PopoverMenu::from_model(gio::MenuModel::NONE), model.clone());
+    fill_when_opened(&popover, move |popover| popover.set_menu_model(Some(&model)));
+    popover.update_relation(&[gtk::accessible::Relation::LabelledBy(&[button.upcast_ref()])]);
+    button.set_popover(Some(&popover));
+}
+
+fn empty(title: &str) -> gtk::Popover {
+    style::install();
+    let popover = gtk::Popover::builder().position(gtk::PositionType::Top).css_classes(["posy-menu"]).build();
+    popover.update_property(&[gtk::accessible::Property::Label(title)]);
+    popover
+}
+
+fn button(icon: &str, title: &str, popover: &gtk::Popover) -> gtk::MenuButton {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    content.append(&gtk::Image::from_icon_name(icon));
+    content.append(&gtk::Image::from_icon_name("pan-up-symbolic"));
+    let button = gtk::MenuButton::builder().child(&content).direction(gtk::ArrowType::Up).tooltip_text(title).popover(popover).css_classes(["flat"]).build();
+    button.update_property(&[gtk::accessible::Property::Label(title)]);
+    button
 }
 
 /// Una página del menú. Se llena en el orden en que se quiere ver.

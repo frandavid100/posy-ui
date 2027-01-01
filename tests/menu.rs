@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 use adw::prelude::*;
 use common::{find, settle};
 use gtk::gio;
-use posy_ui::ElementMenu;
+use posy_ui::{ElementMenu, LazyMenu, menu::set_lazy_menu_model};
 
 mod common;
 
@@ -78,4 +78,42 @@ fn element_menu() {
     button(&menu, "Insertar tabla").emit_clicked();
     settle();
     assert_eq!(inserted.get(), 1);
+
+    // El mismo menú, creado al abrirlo.
+    edit.set_enabled(false);
+    let lazy = LazyMenu::new("Tabla", |menu| {
+        menu.submenu("Filas").command("Borrar fila", "test.edit");
+        menu.submenu("Opciones").switch("Encabezado", "test.header");
+        menu.insert().command("Insertar tabla", "test.insert");
+    });
+    let open = lazy.button("view-grid-symbolic");
+    window.set_child(Some(&open));
+    settle();
+    assert!(lazy.popover.child().is_none(), "no se crea antes de tiempo");
+    let inside = |text| common::button(&lazy.popover, text).unwrap_or_else(|| panic!("no está «{text}»"));
+    open.popup();
+    settle();
+    assert!(!inside("Filas").is_sensitive() && inside("Opciones").is_sensitive(), "en gris desde la primera vez");
+    assert!(inside("Insertar tabla").is_mapped(), "lo de insertar se ve la primera vez");
+    assert!(lazy.popover.focus_child().is_some(), "el teclado está dentro");
+    let size = (lazy.popover.width(), lazy.popover.height());
+    inside("Insertar tabla").emit_clicked();
+    settle();
+    assert_eq!(inserted.get(), 2);
+    open.popup();
+    settle();
+    assert_eq!((lazy.popover.width(), lazy.popover.height()), size, "no cambia de tamaño al volver a abrirlo");
+    lazy.popover.popdown();
+
+    let model = gio::Menu::new();
+    model.append(Some("Insertar"), Some("test.insert"));
+    let open = gtk::MenuButton::new();
+    set_lazy_menu_model(&open, &model);
+    window.set_child(Some(&open));
+    settle();
+    let item = || find(open.popover().unwrap().upcast_ref(), &|w| w.css_name() == "modelbutton" && w.is_mapped());
+    assert!(item().is_none());
+    open.popup();
+    settle();
+    assert!(item().is_some_and(|item| item.is_sensitive()), "con sus filas la primera vez");
 }
