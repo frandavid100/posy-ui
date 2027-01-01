@@ -43,8 +43,10 @@ button.posy-discard:hover { background: mix(@window_bg_color, @window_fg_color, 
 .posy-outline > row { padding: 0 6px; min-height: 34px; }
 button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-cards { padding: 2px 6px 8px; }
-.posy-finding { background: alpha(@window_fg_color, 0.05); border-radius: 8px; padding: 6px; }
+.posy-finding { background: alpha(@window_fg_color, 0.05); border-radius: 12px; padding: 6px; }
 .posy-finding.resolved .posy-go, .posy-finding.resolved .posy-reply { opacity: 0.6; }
+.posy-finding.deciding { padding: 6px 0 0; }
+.posy-finding.deciding > :not(.posy-options) { margin: 0 6px 2px; }
 .posy-go { padding: 4px; font-weight: normal; border-radius: 6px; }
 .posy-reply, .posy-composer { padding: 4px; }
 .posy-all { padding: 0 6px 8px; }
@@ -55,8 +57,8 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-fields entry:dir(rtl) { padding-right: 9px; padding-left: 38px; }
 .posy-fields box > entry { padding-right: 9px; }
 .posy-fields box > entry:dir(rtl) { padding-left: 9px; }
-.posy-options { margin: 0 3px; }
-.posy-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
+.posy-search-options { margin: 0 3px; }
+.posy-search-options > button { background: transparent; box-shadow: none; min-width: 24px; min-height: 24px; padding: 2px; }
 .posy-checks { padding: 8px; }
 .posy-chat { padding: 2px 10px 10px; }
 .posy-said { background: @accent_bg_color; color: @accent_fg_color; border-radius: 12px; padding: 7px 10px; margin-left: 28px; }

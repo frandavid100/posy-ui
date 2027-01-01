@@ -385,6 +385,7 @@ fn fill_review(sidebar: &Rc<Sidebar>, petal: bool, comparing: bool) {
                 text: "Puede tener una falta".into(),
                 detail: "Sugerencia: abejorros".into(),
                 actions: vec![("apply", "Aplicar".into()), ("ignore", "Ignorar".into())],
+                more: vec![("other", "Cambiar por «abejorro»".into()), ("all", "Ignorar todas".into())],
                 ..Default::default()
             },
             Finding {
