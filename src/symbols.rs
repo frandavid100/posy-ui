@@ -44,7 +44,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, recent: &[String], chosen: impl Fn(&
     let recent = (!recent.is_empty()).then(|| (text("Recently Used"), recent.to_vec()));
     for (title, symbols) in recent.into_iter().chain(fixed) {
         content.append(&gtk::Label::builder().label(title).xalign(0.0).margin_top(6).css_classes(["heading"]).build());
-        let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(8).max_children_per_line(10).build();
+        let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).homogeneous(true).min_children_per_line(9).max_children_per_line(9).build();
         flow.update_property(&[gtk::accessible::Property::Label(title)]);
         for symbol in symbols {
             let button = gtk::Button::builder().label(&symbol).css_classes(["flat"]).build();
