@@ -495,8 +495,14 @@ msgstr "Escribe la dirección de un servicio que entienda el formato de OpenAI."
 msgid "What you write and the part of the document you choose are sent to {service}."
 msgstr "Lo que escribas y la parte del documento que elijas se envían a {service}."
 
-msgid "The key could not be saved in the system keyring: you will have to write it again next time."
-msgstr "La clave no se ha podido guardar en el llavero del sistema: tendrás que volver a escribirla la próxima vez."
+msgid "The key could not be saved"
+msgstr "La clave no se ha podido guardar"
+
+msgid "The system keyring does not accept it. You will have to write it again next time."
+msgstr "El llavero del sistema no la acepta. Tendrás que volver a escribirla la próxima vez."
+
+msgid "The {service} key is missing. Write it in the assistant settings."
+msgstr "Falta la clave de {service}. Escríbela en los ajustes del asistente."
 
 msgid "The key is saved in the system keyring, not in your documents."
 msgstr "La clave se guarda en el llavero del sistema, no en tus documentos."

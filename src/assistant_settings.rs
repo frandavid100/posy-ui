@@ -34,6 +34,8 @@ struct State {
     written: adw::EntryRow,
     again: gtk::Button,
     get: adw::ActionRow,
+    /// Aparece bajo la clave si el llavero no la guarda.
+    lost: adw::ActionRow,
     /// No hay llavero: la clave dura hasta cerrar la app.
     forgets: Cell<bool>,
     /// Se está rellenando desde aquí, y no lo cambia el usuario.
@@ -57,6 +59,12 @@ pub fn show(parent: &impl IsA<gtk::Widget>, app: &str, label: &str, account: Opt
     model.add_suffix(&again);
     let get = adw::ActionRow::builder().title(text("Get a Key")).activatable(true).build();
     get.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+    let lost = adw::ActionRow::builder()
+        .title(text("The key could not be saved"))
+        .subtitle(text("The system keyring does not accept it. You will have to write it again next time."))
+        .visible(false)
+        .build();
+    lost.add_prefix(&gtk::Image::builder().icon_name("dialog-warning-symbolic").css_classes(["warning"]).build());
     let dialog = adw::PreferencesDialog::builder().title(text("AI Assistant")).content_width(480).build();
     let state = Rc::new(State {
         dialog: dialog.downgrade(),
@@ -72,12 +80,15 @@ pub fn show(parent: &impl IsA<gtk::Widget>, app: &str, label: &str, account: Opt
         written: adw::EntryRow::builder().title(text("Model")).show_apply_button(true).build(),
         again,
         get,
+        lost,
         forgets: Cell::default(),
         filling: Cell::default(),
         turn: Cell::default(),
         changed: Box::new(changed),
     });
-    for row in [state.address.upcast_ref::<gtk::Widget>(), state.key.upcast_ref(), state.model.upcast_ref(), state.written.upcast_ref(), state.get.upcast_ref()] {
+    for row in
+        [state.address.upcast_ref::<gtk::Widget>(), state.key.upcast_ref(), state.lost.upcast_ref(), state.model.upcast_ref(), state.written.upcast_ref(), state.get.upcast_ref()]
+    {
         state.about.add(row);
     }
     let page = adw::PreferencesPage::new();
@@ -296,10 +307,14 @@ impl State {
         } else {
             fill(text("What you write and the part of the document you choose are sent to {service}."), &[("service", &name(&account))])
         };
-        if self.forgets.get() {
-            said += " ";
-            said += text("The key could not be saved in the system keyring: you will have to write it again next time.");
-        } else if account.service != Service::Ollama {
+        let forgets = self.forgets.get() && account.key.is_some();
+        if forgets != self.lost.is_visible() {
+            self.lost.set_visible(forgets);
+            if let Some(dialog) = self.dialog.upgrade().filter(|_| account.service != Service::Ollama) {
+                dialog.set_content_height(if forgets { 510 } else { 480 });
+            }
+        }
+        if !forgets && account.service != Service::Ollama {
             said += " ";
             said += text("The key is saved in the system keyring, not in your documents.");
         }

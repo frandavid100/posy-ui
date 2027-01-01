@@ -251,4 +251,9 @@ fn conversation() {
     settle();
     assert_eq!(log.take(), ["discard c"]);
     assert!(sees(&chat, "is sent to Mistral") && !sees(&chat, "Long"));
+
+    // Sin la clave, que el llavero no ha dado, no se pregunta nada.
+    conversation.ask("Lost");
+    settle();
+    assert!(sees(&chat, "The Mistral key is missing.") && button(&chat.root, "Try Again").is_some());
 }

@@ -132,7 +132,16 @@ fn settings(window: &adw::ApplicationWindow) {
         let account = Account::new(service).key(Key::new(&env("CLAVE"))).model(&env("MODELO"));
         if env("BASE").is_empty() { account } else { account.base(&env("BASE")) }
     });
-    posy_ui::assistant_settings::show(window, "io.github.frandavid100.posy.assistant", "Posy", account, |now| println!("{now:?}"));
+    let dialog = posy_ui::assistant_settings::show(window, "io.github.frandavid100.posy.assistant", "Posy", account, |now| println!("{now:?}"));
+    // `ESCRIBE` es una clave inventada, puesta como si la escribiera el usuario. Sin D-Bus no se puede guardar.
+    if !env("ESCRIBE").is_empty() {
+        fn key(widget: &gtk::Widget) -> Option<adw::PasswordEntryRow> {
+            widget.downcast_ref().cloned().or_else(|| std::iter::successors(widget.first_child(), |child| child.next_sibling()).find_map(|child| key(&child)))
+        }
+        let row = key(dialog.upcast_ref()).unwrap();
+        row.set_text(&env("ESCRIBE"));
+        row.emit_by_name::<()>("apply", &[]);
+    }
 }
 
 #[cfg(not(feature = "ai"))]

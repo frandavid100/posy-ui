@@ -361,7 +361,16 @@ impl State {
     fn start(self: &Rc<Self>) {
         self.cut();
         self.chat.start();
-        self.ask();
+        // El llavero no la ha dado al abrir la app. El servicio diría que no es buena.
+        let missing = {
+            let account = self.account.borrow();
+            (account.key.is_none() && account.service.needs_key())
+                .then(|| fill(text("The {service} key is missing. Write it in the assistant settings."), &[("service", &name(&account))]))
+        };
+        match missing {
+            Some(missing) => self.chat.fail(&missing, true),
+            None => self.ask(),
+        }
     }
 
     fn ask(self: &Rc<Self>) {
