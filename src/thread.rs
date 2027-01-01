@@ -115,6 +115,37 @@ pub struct Thread {
 
 type Run = RefCell<Option<Rc<dyn Fn(Act)>>>;
 
+glib::wrapper! {
+    /// Un mensaje, al que se llega con el tabulador. Una caja de GTK no toma el foco aunque se le
+    /// diga que puede: lo busca entre lo que lleva dentro, y aquí solo hay texto.
+    pub struct Bubble(ObjectSubclass<imp::Bubble>) @extends gtk::Box, gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
+}
+
+mod imp {
+    use gtk::{glib, prelude::*, subclass::prelude::*};
+
+    #[derive(Default)]
+    pub struct Bubble;
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Bubble {
+        const NAME: &'static str = "PosyBubble";
+        type Type = super::Bubble;
+        type ParentType = gtk::Box;
+    }
+
+    impl ObjectImpl for Bubble {}
+    impl WidgetImpl for Bubble {
+        fn focus(&self, _: gtk::DirectionType) -> bool {
+            !self.obj().has_focus() && self.grab_focus()
+        }
+        fn grab_focus(&self) -> bool {
+            self.obj().root().inspect(|root| root.set_focus(Some(&*self.obj()))).is_some()
+        }
+    }
+    impl BoxImpl for Bubble {}
+}
+
 struct State {
     root: gtk::Box,
     header: Header,
@@ -283,11 +314,11 @@ impl State {
         }
     }
 
-    fn bubble(self: &Rc<Self>, message: &Message) -> gtk::Box {
+    fn bubble(self: &Rc<Self>, message: &Message) -> Bubble {
         let words = |value: &str, class: Option<&str>| {
             gtk::Label::builder().label(value).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(class.as_slice()).build()
         };
-        let bubble = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(3).focusable(true).build();
+        let bubble: Bubble = glib::Object::builder().property("orientation", gtk::Orientation::Vertical).property("spacing", 3).property("focusable", true).property("accessible-role", gtk::AccessibleRole::ListItem).build();
         if message.own {
             bubble.set_halign(gtk::Align::End);
             bubble.add_css_class("posy-said");
@@ -334,7 +365,7 @@ impl State {
     }
 
     /// El menú contextual de una burbuja: con el ratón, al mantener el dedo y con el teclado.
-    fn offer(self: &Rc<Self>, bubble: &gtk::Box, message: &Message) {
+    fn offer(self: &Rc<Self>, bubble: &Bubble, message: &Message) {
         let id = message.id.clone();
         let (menu, group) = self.menu(&message.more, |key| Act::DoTo(id.clone(), key));
         bubble.insert_action_group("thread", Some(&group));

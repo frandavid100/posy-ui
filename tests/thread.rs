@@ -52,6 +52,15 @@ fn thread() {
     // El autor de lo propio sobra: está a la derecha y en color.
     assert!(sees(&thread.root, "Author 1") && !sees(&thread.root, "Author 2") && sees(&thread.root, "<b>Text</b> 2"));
 
+    // Con el teclado se llega a cada mensaje, que es donde está su menú.
+    thread.focus();
+    settle();
+    let focused = |class: &str| gtk::prelude::GtkWindowExt::focus(&window).is_some_and(|w| w.has_css_class(class));
+    window.child_focus(gtk::DirectionType::TabBackward);
+    assert!(focused("posy-said"), "no se llega al último mensaje");
+    window.child_focus(gtk::DirectionType::TabBackward);
+    assert!(focused("posy-answer"), "no se llega al mensaje anterior");
+
     // Lo que se está escribiendo sigue ahí cuando llega otra respuesta.
     thread.focus();
     thread.write(" Half ");
