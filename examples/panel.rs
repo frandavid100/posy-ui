@@ -300,8 +300,9 @@ fn fill_outline(sidebar: &Sidebar, petal: bool, names: &[&str; 4]) {
     sidebar.outline.connect_activated(|id| println!("ir a {id}"));
     // Solo los nombres de celdas tienen menú.
     let root = sidebar.outline.root.downgrade();
-    sidebar.outline.connect_menu(move |id, x, y| {
-        let Some(root) = root.upgrade().filter(|_| id.ends_with("Presupuesto") || id.ends_with("impuestos")) else { return false };
+    let named = |id: &str| id.ends_with("Presupuesto") || id.ends_with("impuestos");
+    sidebar.outline.connect_menu(named, move |id, x, y| {
+        let Some(root) = root.upgrade() else { return };
         println!("menú de {id}");
         let menu = gio::Menu::new();
         menu.append(Some("Editar…"), Some("nombre.editar"));
@@ -321,7 +322,6 @@ fn fill_outline(sidebar: &Sidebar, petal: bool, names: &[&str; 4]) {
             glib::idle_add_local_once(move || popover.unparent());
         });
         popover.popup();
-        true
     });
 }
 

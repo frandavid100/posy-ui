@@ -319,12 +319,19 @@ fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
     let menu = gtk::Popover::builder().child(&gtk::Button::with_label("Delete")).build();
     menu.set_parent(&sidebar.outline.root);
     let popover = menu.clone();
-    sidebar.outline.connect_menu(move |id, x, y| {
-        assert!(x > 0.0 && y > 0.0, "el menú sale donde está la fila");
-        run(id.to_string());
-        popover.popup();
-        true
-    });
+    sidebar.outline.connect_menu(
+        |id| id == "chart",
+        move |id, x, y| {
+            assert!(x > 0.0 && y > 0.0, "el menú sale donde está la fila");
+            run(id.to_string());
+            popover.popup();
+        },
+    );
+    settle();
+    // Con el menú, las filas son nuevas. Solo lleva botón la que lo tiene.
+    let row = list.selected_row().unwrap();
+    let more = |name: &str| find(root, &|w| w.is_mapped() && w.tooltip_text().is_some_and(|t| t == format!("Actions for “{name}”")));
+    assert!(more("chart").is_some() && ["One", "table", "Two"].iter().all(|name| more(name).is_none()));
     let keys = list.observe_controllers();
     let keys: gtk::EventControllerKey = (0..keys.n_items()).rev().find_map(|i| keys.item(i).and_downcast()).unwrap();
     row.grab_focus();
@@ -338,6 +345,16 @@ fn outline(sidebar: &Sidebar, root: &gtk::Widget) {
     menu.popdown();
     settle();
     assert_eq!(focus(), row, "al cerrarlo se sigue en la fila");
+    menus.take();
+    more("chart").and_downcast::<gtk::Button>().unwrap().emit_clicked();
+    assert_eq!(menus.take(), ["chart"]);
+    let tip = || more("chart").unwrap().has_tooltip();
+    assert!(!tip(), "el rótulo taparía el menú");
+    menu.popdown();
+    settle();
+    assert!(tip());
+    list.row_at_index(0).unwrap().grab_focus();
+    assert!(!press(gtk::gdk::Key::Menu) && menus.borrow().is_empty(), "sin menú, la tecla no hace nada");
     menu.unparent();
 }
 
