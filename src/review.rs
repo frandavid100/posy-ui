@@ -606,11 +606,18 @@ fn opens(finding: &Finding) -> bool {
 fn content(finding: &Finding) -> Content {
     let message = |author: &String, date: &String, text: &String, own| Message { author: author.clone(), when: date.clone(), text: text.clone(), own, ..Default::default() };
     let first = message(&finding.title, &finding.date, &finding.text, finding.own);
+    // Cada uno con su nombre, para que el foco siga en él al rehacerlos. La fecha no vale: puede ser
+    // «hace 5 minutos».
+    let same = |a: &Reply, b: &Reply| (&a.author, &a.text) == (&b.author, &b.text);
+    let replies = finding.replies.iter().enumerate().map(|(i, reply)| {
+        let before = finding.replies[..i].iter().filter(|other| same(other, reply)).count();
+        Message { id: format!("{before} {}: {}", reply.author, reply.text), ..message(&reply.author, &reply.date, &reply.text, reply.own) }
+    });
     let resolves = |(key, _): &(&str, String)| [RESOLVE, REOPEN].contains(key);
     Content {
         title: finding.detail.clone(),
         place: String::new(),
-        messages: std::iter::once(first).chain(finding.replies.iter().map(|reply| message(&reply.author, &reply.date, &reply.text, reply.own))).collect(),
+        messages: std::iter::once(first).chain(replies).collect(),
         resolved: finding.more.iter().any(resolves).then_some(finding.resolved),
         more: finding.more.iter().filter(|entry| !resolves(entry)).cloned().collect(),
         hint: finding.can_reply.then(|| text("Reply").into()),
@@ -620,4 +627,23 @@ fn content(finding: &Finding) -> Content {
 /// Un texto que ocupa el ancho del panel y nunca lo ensancha.
 fn words(value: &str, classes: &[&str]) -> gtk::Label {
     gtk::Label::builder().label(value).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(1).css_classes(classes).build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_keep_their_names() {
+        let reply = |text: &str, date: &str| Reply { author: "Marta".into(), date: date.into(), text: text.into(), ..Default::default() };
+        let mut finding =
+            Finding { title: "Marta".into(), text: "Vale".into(), replies: vec![reply("Uno", "hoy"), reply("Vale", "hoy"), reply("Vale", "hoy")], ..Default::default() };
+        let names = |finding: &Finding| -> Vec<String> { content(finding).messages.into_iter().map(|message| message.id).collect() };
+        let before = names(&finding);
+        assert_eq!(before.iter().collect::<std::collections::HashSet<_>>().len(), 4, "ninguno se repite, aunque digan lo mismo: {before:?}");
+        finding.replies.remove(0);
+        finding.replies[0].date = "ayer".into();
+        finding.replies.push(reply("Nuevo", "hoy"));
+        assert_eq!(names(&finding)[..3], [&before[0], &before[2], &before[3]].map(String::clone));
+    }
 }
