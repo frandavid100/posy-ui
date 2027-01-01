@@ -4,6 +4,7 @@ pub mod assistant;
 #[cfg(feature = "ai")]
 pub mod assistant_settings;
 pub mod bar;
+pub mod cards;
 #[cfg(feature = "ai")]
 pub mod conversation;
 mod customize;
@@ -25,6 +26,7 @@ pub mod shortcuts;
 pub mod sidebar;
 pub mod start;
 mod style;
+pub mod thread;
 pub mod thumbnails;
 pub mod updates;
 pub mod watch;

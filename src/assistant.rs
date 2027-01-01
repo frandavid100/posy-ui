@@ -521,6 +521,14 @@ impl Composer {
         show_hint(&self.view, &self.hint, hint);
     }
 
+    pub fn written(&self) -> String {
+        written(&self.view)
+    }
+
+    pub fn write(&self, said: &str) {
+        self.view.buffer().set_text(said);
+    }
+
     pub fn focus(&self) {
         self.view.grab_focus();
     }

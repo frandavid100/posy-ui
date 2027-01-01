@@ -467,3 +467,24 @@ msgstr "{service} no acepta esta clave."
 
 msgid "{service} does not give a list of models."
 msgstr "{service} no da la lista de modelos."
+
+msgid "Mark as Resolved"
+msgstr "Marcar como resuelto"
+
+msgid "Reopen"
+msgstr "Reabrir"
+
+msgid "now"
+msgstr "ahora"
+
+msgid "{n} min ago"
+msgstr "hace {n} min"
+
+msgid "{n} h ago"
+msgstr "hace {n} h"
+
+msgid "yesterday"
+msgstr "ayer"
+
+msgid "{n} days ago"
+msgstr "hace {n} días"

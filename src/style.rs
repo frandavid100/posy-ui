@@ -70,6 +70,11 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-options button { border-radius: 0; border-top: 1px solid alpha(@window_fg_color, 0.12); padding: 8px 10px; min-height: 20px; }
 .posy-options button:last-child { border-radius: 0 0 12px 12px; }
 .posy-options button.suggested { color: @accent_color; }
+.posy-proposal > .posy-go:only-child { border-radius: 12px; }
+.posy-proposal.selected { background: alpha(@window_fg_color, 0.14); }
+.posy-proposal.resolved .posy-go { opacity: 0.6; }
+.posy-head { padding: 0 6px 4px; }
+.posy-place { padding: 2px 6px; font-weight: normal; min-width: 0; }
 .posy-decided { padding: 4px; }
 .posy-code { background: alpha(@window_fg_color, 0.07); border-radius: 6px; padding: 6px 8px; }
 .posy-cell { padding: 4px 6px 4px 0; }
