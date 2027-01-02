@@ -29,6 +29,7 @@ pub mod sidebar;
 pub mod start;
 mod style;
 pub mod symbols;
+pub mod tabs;
 pub mod thread;
 pub mod thumbnails;
 pub mod updates;

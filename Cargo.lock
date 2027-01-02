@@ -709,6 +709,7 @@ dependencies = [
  "futures-util",
  "gtk4",
  "libadwaita",
+ "libloading",
  "objc2",
  "objc2-foundation",
  "posy-ai",

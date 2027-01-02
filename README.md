@@ -274,6 +274,29 @@ drop(saving);
   `set_autosave(true)`, `changed()` devuelve `true` y, si hay cambios sin guardar, el aviso lo dice y ofrece guardar una
   copia. La app guarda mientras tanto la copia de recuperación.
 
+## Pestañas de documentos
+
+libadwaita, de la 1.5 a la 1.10 al menos, puede cerrar la app al arrastrar pestañas: si a la vez se abre
+o se cierra otra, o si una se saca de un tirón cuando ya quedan menos. `tabs` lo evita sin cambiar nada a
+la vista.
+
+```rust
+use posy_ui::tabs;
+
+tabs::watch(&bar); // una vez por cada AdwTabBar, al crearla
+view.connect_close_page(|view, page| {
+    tabs::close(view, page, true); // en lugar de view.close_page_finish(page, true)
+    glib::Propagation::Stop
+});
+tabs::change_view(&bar, &other_view); // en lugar de bar.set_view, si ya tenía otra
+```
+
+- `close` dice si se ha cerrado. Devuelve `false` si, mientras se preguntaba por los cambios, la pestaña se
+  fue a otra ventana.
+- Tras abrir o cerrar una, no se puede arrastrar durante 0,6 s. Los clics funcionan siempre.
+- Con `view.is_transferring_page()`, la app no debe cerrar ni abrir pestañas: hay una en el aire.
+- La vista emite `page-reordered` sin que nada se mueva, para que la barra olvide el último lugar.
+
 ## Símbolos y emoji
 
 `symbols::show(&window, &recent, |symbol| …)` enseña los símbolos que no están en el teclado, por
