@@ -45,7 +45,7 @@ jobs:
           # A los 30 s, lo cierra «la persona»
           Start-Process powershell -ArgumentList "-Command Start-Sleep 30; $ids | ForEach-Object { [void](Get-Process -Id `$_).CloseMainWindow() }"
           $t = Get-Date
-          & "C:\Users\Public\Prueba de Leaf y Word\Empezar la prueba.cmd" -SinPausa -Rondas 2 -RutaWord $word
+          & "C:\Users\Public\Prueba de Leaf y Word\Empezar la prueba.cmd" -SinPausa -Rondas 1 -Documentos 2 -RutaWord $word
           "Codigo $LASTEXITCODE, $([int]((Get-Date) - $t).TotalSeconds) s"
       - name: Resultado
         if: always()

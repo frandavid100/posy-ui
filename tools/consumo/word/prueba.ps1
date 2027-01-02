@@ -19,6 +19,8 @@ public static class Equipo {
   }
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ShellExecuteExW(ref Info info);
   [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint state);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int show);
+  public static void Minimizar(IntPtr window) { ShowWindowAsync(window, 6); }
   // Lo mismo que elegir el programa en «Abrir con».
   public static void AbrirCon(string type, string path) {
     Info info = new Info { mask = 1, verb = "open", file = path, type = type, show = 1 };
@@ -51,6 +53,9 @@ function Buscar-Word {
         if (!$exe) { $exe = (Get-ItemProperty "$raiz\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Winword.exe" -ErrorAction SilentlyContinue).'(default)' }
     }
     if ($exe) { $exe = $exe.Trim('"') }
+    if (!$exe -or !(Test-Path $exe)) {
+        $exe = Get-Item 'C:\Program Files*\Microsoft Office\root\Office*\WINWORD.EXE', 'C:\Program Files*\Microsoft Office\Office*\WINWORD.EXE' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+    }
     if ($exe -and (Test-Path $exe)) { return @{ nombre = 'Word'; exe = $exe; raiz = $null; tipo = $null; version = (Get-Item $exe).VersionInfo.ProductVersion; origen = '' } }
 }
 function Proceso($app) { if ($app.nombre -eq 'Leaf') { 'leaf' } else { [IO.Path]::GetFileNameWithoutExtension($app.exe) } }
@@ -100,18 +105,18 @@ function Memoria($app) {
         tarjeta_medida = [bool]$gpu.Count; procesos = @($lista | ForEach-Object { $_.Name } | Sort-Object) }
 }
 function Cerrar($app, [string]$archivo) {
-    $hecho = $false
-    if ($app.nombre -eq 'Word' -and !$RutaWord) {
-        try {       # si solo está nuestro documento, salir sin guardarlo
+    $nombre = [IO.Path]::GetFileNameWithoutExtension($archivo); $suya = { Ventanas $app | Where-Object { $_.MainWindowTitle -like "*$nombre*" } }
+    if ($app.nombre -eq 'Word') {
+        try {       # dar nuestro documento por guardado, para que no pregunte. Word solo se deja hablar tras perder el foco
+            & $suya | ForEach-Object { [Equipo]::Minimizar($_.MainWindowHandle) }; Start-Sleep 1
             $w = [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application')
-            if ($w.Documents.Count -eq 1 -and $w.Documents.Item(1).FullName -eq $archivo) { $w.Quit([ref]0); $hecho = $true }
-            [void][Runtime.InteropServices.Marshal]::ReleaseComObject($w); $w = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+            foreach ($d in $w.Documents) { if ($d.Name -eq [IO.Path]::GetFileName($archivo)) { $d.Saved = $true } }
+            [void][Runtime.InteropServices.Marshal]::ReleaseComObject($w)
         } catch { }
+        $d = $w = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers()
     }
-    if (!$hecho) {      # solo la ventana de nuestro documento, como al pulsar la X
-        $nombre = [IO.Path]::GetFileNameWithoutExtension($archivo)
-        Ventanas $app | Where-Object { $_.MainWindowTitle -like "*$nombre*" } | ForEach-Object { [void]$_.CloseMainWindow() }
-    }
+    # Solo la ventana de nuestro documento, como al pulsar la X
+    & $suya | ForEach-Object { [void]$_.CloseMainWindow() }
     Esperar-Cerrado $app "Cierra $($app.nombre), por favor. Si pregunta por el documento de la prueba, elige «No guardar». La prueba sigue sola."
 }
 function Medir($app, [string]$archivo) {
