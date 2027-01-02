@@ -132,8 +132,14 @@ fn thread() {
     let window = adw::Window::builder().default_width(240).default_height(400).content(&thread.root).build();
     window.present();
     settle();
-    let narrowest = thread.root.measure(gtk::Orientation::Horizontal, -1).0;
-    assert!(narrowest <= 240, "ensancha el panel: {narrowest}");
+    // Los botones de la ventana, como en GNOME y como en Mac.
+    let settings = gtk::Settings::default().unwrap();
+    for layout in ["close,minimize,maximize:", ":close"] {
+        settings.set_gtk_decoration_layout(Some(layout));
+        settle();
+        let narrowest = thread.root.measure(gtk::Orientation::Horizontal, -1).0;
+        assert!(narrowest <= 240, "ensancha el panel: {narrowest}, {layout}");
+    }
     // El autor de lo propio sobra: está a la derecha y en color.
     assert!(sees(&thread.root, "Author 1") && !sees(&thread.root, "Author 2") && sees(&thread.root, "<b>Text</b> 2"));
 

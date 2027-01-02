@@ -87,6 +87,10 @@ fn begin(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
     review.set_can_ask(true);
     settle();
     assert!((named("Comment").unwrap().width() - named("Ask").unwrap().width()).abs() <= 1 && bars() == (1, true));
+    for name in ["Comment", "Ask"] {
+        let label = find(named(name).unwrap().upcast_ref(), &|w| w.is::<gtk::Label>()).and_downcast::<gtk::Label>().unwrap();
+        assert!(label.layout().line_count() == 1 && !label.layout().is_ellipsized(), "{name}");
+    }
     named("Comment").unwrap().emit_clicked();
     assert_eq!(acts.take(), [Act::Comment]);
     review.compose("“gloves”", "Page 1", "");
@@ -147,7 +151,7 @@ fn begin(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
     for (layout, below) in [("close,minimize,maximize:", true), (":close", false)] {
         settings.set_gtk_decoration_layout(Some(layout));
         settle();
-        assert!(head.go.is_mapped() && (head.go.parent().unwrap() == head.root) == (below || cfg!(target_os = "macos")), "{layout}");
+        assert!(head.go.is_mapped() && head.go.ancestor(adw::HeaderBar::static_type()).is_none() == (below || cfg!(target_os = "macos")), "{layout}");
     }
     settings.set_gtk_decoration_layout(before.as_deref());
 }

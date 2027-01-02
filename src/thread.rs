@@ -31,8 +31,9 @@ impl Begin {
         let [comment, ask] = [(icons::COMMENT, text("Comment")), (icons::ASSISTANT, text("Ask"))].map(|(icon, name)| {
             let line = gtk::Box::builder().spacing(6).halign(gtk::Align::Center).build();
             line.append(&gtk::Image::from_icon_name(icon));
-            line.append(&style::button_label(name));
-            let button = gtk::Button::builder().child(&line).visible(false).build();
+            // Con el texto muy grande se corta antes que ensanchar el panel.
+            line.append(&gtk::Label::builder().label(name).ellipsize(gtk::pango::EllipsizeMode::End).build());
+            let button = gtk::Button::builder().child(&line).tooltip_text(name).visible(false).build();
             button.update_property(&[gtk::accessible::Property::Label(name)]);
             root.append(&button);
             button
@@ -56,7 +57,7 @@ impl Begin {
 /// mientras está abierta: quien la enseña esconde la del panel.
 pub struct Header {
     pub root: gtk::Box,
-    bar: adw::HeaderBar,
+    tools: gtk::Box,
     pub back: gtk::Button,
     /// Lleva al sitio del documento.
     pub go: gtk::Button,
@@ -91,31 +92,46 @@ impl Header {
         more.update_property(&[gtk::accessible::Property::Label(text("More Options"))]);
         let bar = adw::HeaderBar::builder().show_back_button(false).css_classes(["flat"]).build();
         bar.pack_start(&back);
-        bar.pack_end(&more);
+        let tools = gtk::Box::builder().spacing(2).valign(gtk::Align::Center).build();
+        tools.append(&more);
+        let line = gtk::Box::builder().spacing(2).css_classes(["posy-line"]).build();
         let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["posy-head"]).build();
         root.append(&bar);
-        // Con los botones de la ventana a este lado, como en Mac, el texto no cabe en la barra: va debajo,
-        // con lo dicho.
+        root.append(&line);
+        // Con los botones de la ventana a este lado, como en Mac, en la barra solo cabe volver: lo demás va
+        // debajo, con lo dicho.
         let put = glib::clone!(
             #[weak]
             bar,
             #[weak]
-            root,
+            line,
+            #[weak]
+            tools,
             #[weak]
             go,
             move |layout: Option<&str>| {
                 let below = layout.is_some_and(buttons_at_start);
-                if go.parent().is_some() && below == (go.parent().as_ref() == Some(root.upcast_ref())) {
+                if go.parent().is_some() && below == line.get_visible() {
                     return;
                 }
-                if below {
-                    bar.set_title_widget(Some(&gtk::Box::default()));
-                    root.append(&go);
-                } else {
-                    if go.parent().is_some() {
-                        root.remove(&go);
+                if go.parent().is_some() {
+                    if below {
+                        bar.set_title_widget(None::<&gtk::Widget>);
+                        bar.remove(&tools);
+                    } else {
+                        line.remove(&go);
+                        line.remove(&tools);
                     }
+                }
+                line.set_visible(below);
+                bar.set_show_title(!below);
+                go.set_hexpand(below);
+                if below {
+                    line.append(&go);
+                    line.append(&tools);
+                } else {
                     bar.set_title_widget(Some(&go));
+                    bar.pack_end(&tools);
                 }
             }
         );
@@ -134,7 +150,7 @@ impl Header {
                 ),
             );
         }
-        Self { root, bar, back, go, more, title, place }
+        Self { root, tools, back, go, more, title, place }
     }
 
     /// De qué se habla, como «Trae guantes y botas», y dónde está. Lo vacío no ocupa sitio.
@@ -153,7 +169,7 @@ impl Header {
 
     /// Otro botón, antes del menú.
     pub fn add(&self, button: &impl IsA<gtk::Widget>) {
-        self.bar.pack_end(button);
+        self.tools.insert_child_after(button, self.more.prev_sibling().as_ref());
     }
 }
 
