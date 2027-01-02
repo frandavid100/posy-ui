@@ -868,7 +868,8 @@ exit 0
 +      GtkAccessibleTextRange *ranges = NULL;
 +      gsize n_ranges = 0;
 +      guint anchor, focus;
-+
+ 
+-  accesskit_tree_update_push_node (update, self->id, node);
 +      add_accessible_text (self, root, node, text);
 +
 +      focus = MIN (gtk_accessible_text_get_caret_position (text), self->text_length);
@@ -905,12 +906,39 @@ exit 0
 +      gtk_accesskit_root_push_node (root, id, live);
 +      accesskit_node_push_child (node, id);
 +    }
- 
--  accesskit_tree_update_push_node (update, self->id, node);
++
 +  gtk_accesskit_root_push_node (root, self->id, node);
  }
  
  void
+@@ -2044,7 +2533,7 @@
+   GtkTextLine *line;
+   GtkAccessKitTextLayout *line_layout;
+   GtkTextLineDisplay *display;
+-  gint usv_offset;
++  gint usv_offset, last_offset;
+ 
+   if (pos->node == (pos->node & 0xffffffff))
+     return FALSE;
+@@ -2061,10 +2550,17 @@
+   display = gtk_text_layout_get_line_display (layout, line, FALSE);
+ 
+   usv_offset = text_position_to_usv_offset (line_layout, display->layout, pos);
++  gtk_text_line_display_unref (display);
+   if (usv_offset == -1)
+     return FALSE;
+ 
+-  _gtk_text_btree_get_iter_at_line_ptr_char (btree, iter, line, usv_offset);
++  /* GTK aborts when the offset is past the end, as it is after the line
++     break, or when the text has changed since the request */
++  last_offset = _gtk_text_line_char_count (line) - 1;
++  _gtk_text_btree_get_iter_at_line_ptr_char (btree, iter, line,
++                                             MIN (usv_offset, last_offset));
++  if (usv_offset > last_offset)
++    gtk_text_iter_forward_char (iter);
+   return TRUE;
+ }
+ 
 --- a/gtk/a11y/gtkaccesskitcontextprivate.h
 +++ b/gtk/a11y/gtkaccesskitcontextprivate.h
 @@ -30,6 +30,8 @@
