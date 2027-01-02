@@ -16,8 +16,11 @@ button.posy-swatch { padding: 4px; min-width: 20px; min-height: 20px; border-rad
 /* Las muestras empiezan donde las del selector de GTK. */
 .posy-palette .posy-theme { margin: 0 -4px; }
 .posy-palette .posy-row { padding: 6px 10px; min-height: 24px; font-weight: normal; border-radius: 6px; }
-/* Sitio para la sombra de la lista, que la zona que se desplaza recorta. */
+/* Sitio para la sombra del marco. */
 .posy-list { margin: 3px; }
+/* El fondo es el del marco; con los dos, en oscuro saldría más claro. */
+.posy-list > viewport > list { background: none; }
+.posy-list > viewport > list > row:not(:last-child) { border-bottom: 1px solid @card_shade_color; }
 .posy-drop-before { box-shadow: inset 0 2px @accent_color; }
 .posy-drop-after { box-shadow: inset 0 -2px @accent_color; }
 .posy-bar { padding: 6px; }
