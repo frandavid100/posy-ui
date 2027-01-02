@@ -1,0 +1,58 @@
+name: Prueba de memoria en Windows
+on: {push: {branches: ['claude/prueba-word-*']}}
+permissions: {contents: read}
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+          git clone -q --depth 1 https://github.com/frandavid100/leaf C:\l
+          Invoke-WebRequest https://github.com/frandavid100/leaf/releases/download/v0.1.0-beta.4-windows.1/Leaf-0.1.0-beta.4-windows.1-x86_64-portable.zip -OutFile C:\leaf.zip
+          & C:\l\tools\package_msix.ps1 -Portable C:\leaf.zip -Output C:\store | Select-Object -Last 5
+          # Instalar con un certificado de prueba: la parte inicial de test_msix.ps1
+          $t = Get-Content C:\l\tools\test_msix.ps1 -Raw
+          Set-Content C:\instalar.ps1 ($t.Substring(0, $t.IndexOf('function Wait-For'))); & C:\instalar.ps1 -Output C:\store
+          Invoke-WebRequest https://raw.githubusercontent.com/frandavid100/posy-ui/1f702ad8613765a504b98166dabb7f0e8c85d703/tools/consumo/documentos-consumo-2.zip -OutFile C:\d.zip
+          Expand-Archive C:\d.zip C:\d
+          $k = 'C:\Users\Public\Prueba de Leaf y Word'; New-Item "$k\archivos\documentos" -ItemType Directory -Force | Out-Null
+          Copy-Item 'tools\consumo\word\Empezar la prueba.cmd' $k; Copy-Item tools\consumo\word\prueba.ps1 "$k\archivos"
+          Get-ChildItem C:\d -Recurse -Filter *.docx | Where-Object { $_.Directory.Name -eq 'leaf' } | Copy-Item -Destination "$k\archivos\documentos"
+          (Get-ChildItem "$k\archivos\documentos").Count
+      - name: Sin Word
+        shell: cmd
+        run: |
+          call "C:\Users\Public\Prueba de Leaf y Word\Empezar la prueba.cmd" -SinPausa
+          if not %errorlevel%==2 exit 1
+          exit 0
+      - name: Dentro del zip
+        shell: cmd
+        run: |
+          mkdir C:\solo & copy "tools\consumo\word\Empezar la prueba.cmd" C:\solo
+          echo.| call "C:\solo\Empezar la prueba.cmd"
+          exit 0
+      - name: Prueba con los dos abiertos
+        shell: powershell
+        run: |
+          $word = 'C:\Program Files\Windows NT\Accessories\wordpad.exe'
+          Start-Process $word; Start-Process "shell:AppsFolder\$((Get-AppxPackage davidprieto.LeafDocuments).PackageFamilyName)!Leaf"; Start-Sleep 12
+          Get-Process wordpad, leaf | Format-Table Name, Id, MainWindowTitle
+          $ids = (Get-Process wordpad, leaf).Id -join ','
+          # A los 30 s, lo cierra «la persona»
+          Start-Process powershell -ArgumentList "-Command Start-Sleep 30; $ids | ForEach-Object { [void](Get-Process -Id `$_).CloseMainWindow() }"
+          $t = Get-Date
+          & "C:\Users\Public\Prueba de Leaf y Word\Empezar la prueba.cmd" -SinPausa -Rondas 2 -RutaWord $word
+          "Codigo $LASTEXITCODE, $([int]((Get-Date) - $t).TotalSeconds) s"
+      - name: Resultado
+        if: always()
+        shell: pwsh
+        run: |
+          $f = 'C:\Users\Public\Prueba de Leaf y Word\RESULTADO.txt'; $x = Get-Content $f -Raw; $x
+          foreach ($p in $env:USERNAME, $env:COMPUTERNAME, ':\', 'Users') { if ($x.Contains($p)) { "LLEVA DATOS: $p" } }
+          Get-Process leaf, wordpad -ErrorAction SilentlyContinue | Format-Table Name, MainWindowTitle
+          Test-Path "$env:TEMP\prueba-leaf-word"
+          @(Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction SilentlyContinue).Count
