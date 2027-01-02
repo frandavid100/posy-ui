@@ -73,6 +73,8 @@ pub fn next_zone(window: &impl IsA<gtk::Window>, zones: &[gtk::Widget], back: bo
     for step in 1..=count {
         let zone = &zones[(first + if back { count - step } else { step }) % count];
         if here != zones.iter().position(|z| z == zone) && zone.is_mapped() && zone.is_sensitive() && enter(zone) {
+            // GTK solo enseña dónde está el foco al usar Tab o las flechas.
+            window.as_ref().set_focus_visible(true);
             return;
         }
     }
