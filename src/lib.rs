@@ -24,6 +24,7 @@ pub mod palette;
 pub mod review;
 mod rows;
 pub mod search;
+pub mod section;
 pub mod shortcuts;
 pub mod sidebar;
 pub mod start;
@@ -48,6 +49,7 @@ pub use palette::{Color, Palette};
 /// Guardar archivos sin poder perder el que había.
 pub use posy_disk as disk;
 pub use search::Search;
+pub use section::SectionName;
 pub use sidebar::{Sidebar, View};
 pub use watch::{FileWatch, Stamp};
 pub use zoom::Zoom;

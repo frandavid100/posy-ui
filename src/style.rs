@@ -90,6 +90,8 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-write button { min-width: 28px; min-height: 28px; padding: 0; margin: 4px; }
 .posy-ideas { padding: 0 10px 10px; }
 .posy-group { padding: 8px 14px 2px; }
+.posy-section-name { margin: 8px 0 4px; }
+.posy-section-name > button { padding: 2px 8px; min-height: 24px; }
 button.posy-replace { min-width: 24px; min-height: 24px; padding: 0; }
 .posy-fields button.posy-replace { min-width: 32px; min-height: 32px; }
 ";

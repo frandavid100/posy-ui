@@ -280,6 +280,21 @@ drop(saving);
   `set_autosave(true)`, `changed()` devuelve `true` y, si hay cambios sin guardar, el aviso lo dice y ofrece guardar una
   copia. La app guarda mientras tanto la copia de recuperación.
 
+## Nombres de sección en el panel
+
+Encima de las miniaturas de cada sección, en Leaf y Petal. Empieza donde la miniatura y no pasa de su otro
+borde: si no cabe, se corta y se lee entero en su rótulo. Al pulsarlo abre su menú.
+
+```rust
+let name = posy_ui::SectionName::new("Resultados", "Sección: Resultados", width, move |_| menu(i));
+list.append(&name.root);
+```
+
+- `width` es el ancho de la miniatura. Si cambia, `set_width`.
+- Con las miniaturas centradas, `root` se añade tal cual. Si van detrás de un número, delante de `root` va un
+  hueco tan ancho como ese número, sin separación: el botón ya sobresale `section::PADDING` píxeles.
+- El menú se pide cada vez que se abre.
+
 ## Pestañas de documentos
 
 libadwaita, de la 1.5 a la 1.10 al menos, puede cerrar la app al arrastrar pestañas: si a la vez se abre
