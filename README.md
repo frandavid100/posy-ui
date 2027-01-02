@@ -64,6 +64,12 @@ la ventana. `packaging/gtk-accesskit.sh` vuelve a compilar esa biblioteca, en la
 las mismas opciones, y la pone en su sitio. Va después de instalar las dependencias y antes de
 empaquetar; la app no cambia.
 
+Lleva además un añadido para que se lea el texto de un lienzo que implemente `GtkAccessibleText`, y
+para que se digan los avisos de `access::announce`. Sin él, GTK 4.24 no hace ninguna de las dos
+cosas en estos sistemas, y además puede cerrar la app con un lector encendido. Si deja de encajar
+con una GTK nueva, todo lo demás sigue igual y sale un aviso en el resumen de la ejecución: hay que
+rehacerlo, o quitarlo si GTK ya lo trae.
+
 ```yaml
 - uses: actions/cache@v4
   with:
