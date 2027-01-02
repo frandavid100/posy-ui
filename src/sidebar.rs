@@ -10,7 +10,7 @@ use std::{
 use adw::prelude::*;
 use gtk::glib;
 
-use crate::{access, fixed, i18n::text, icons, outline::Outline, review::Review, start::Start, style};
+use crate::{access, fixed, i18n::text, icons, outline::Outline, review::Review, start::Start, style, thread::buttons_at_start};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -36,6 +36,9 @@ pub struct Sidebar {
 type Changed = RefCell<Vec<Rc<dyn Fn(View)>>>;
 
 struct State {
+    header: adw::HeaderBar,
+    /// La lista de Revisión o la conversación abierta, que trae su propia barra.
+    review: gtk::Stack,
     stack: gtk::Stack,
     title: gtk::Label,
     choice: gtk::DropDown,
@@ -122,6 +125,8 @@ impl Sidebar {
         root.add_bottom_bar(&fixed::bar(&footer));
 
         let state = Rc::new(State {
+            header: header.clone(),
+            review: review.pages.clone(),
             stack,
             title,
             choice,
@@ -161,6 +166,11 @@ impl Sidebar {
                     }
                 }
             }
+        ));
+        state.review.connect_visible_child_notify(glib::clone!(
+            #[weak]
+            state,
+            move |_| state.one_bar()
         ));
         state.sync();
         Self { root, header, start, outline, review, state }
@@ -231,6 +241,12 @@ impl Sidebar {
 }
 
 impl State {
+    /// Con una conversación a todo el panel, la barra es la suya: dos seguidas dirían cosas distintas.
+    fn one_bar(&self) {
+        let own = self.stack.visible_child_name().as_deref() == Some("review") && self.review.visible_child_name().as_deref() != Some("list");
+        self.header.set_visible(!own);
+    }
+
     fn show(&self, view: View) {
         self.searching.set(view == View::Search);
         match view {
@@ -262,6 +278,7 @@ impl State {
         };
         self.stack.set_visible_child_name(page);
         self.title.set_label(text(title));
+        self.one_bar();
         self.footer.set_visible_child_name(if self.starting.get() { "start" } else { "navigation" });
         self.add.set_visible(view == View::Pages && self.add.first_child().is_some());
         self.compare.set_visible(view == View::Review);
@@ -273,12 +290,6 @@ impl State {
             changed.iter().for_each(|run| run(view));
         }
     }
-}
-
-/// Si cerrar, minimizar o maximizar van al principio de la cabecera: antes de los dos puntos. En Mac
-/// siempre, porque los pone el sistema y GTK no lo refleja en `gtk-decoration-layout`.
-fn buttons_at_start(layout: &str) -> bool {
-    cfg!(target_os = "macos") || layout.split(':').next().is_some_and(|start| start.split(',').any(|button| ["close", "minimize", "maximize"].contains(&button.trim())))
 }
 
 fn chooser(choice: &gtk::DropDown) -> gtk::Box {

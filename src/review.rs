@@ -13,7 +13,7 @@ use crate::{
     i18n::{fill, text},
     rows::{self, List, Rows},
     style,
-    thread::{self, Content, Message, Thread},
+    thread::{self, Begin, Content, Message, Thread},
 };
 
 /// Un tipo de hallazgo, con sus textos ya traducidos.
@@ -55,6 +55,9 @@ pub struct Finding {
     pub can_reply: bool,
     /// Lo ha escrito quien usa la app, como en [`Reply::own`].
     pub own: bool,
+    /// Una conversación con el asistente: al pulsarla llega [`Act::Open`] y la app pone su página con
+    /// [`Review::show_page`].
+    pub page: bool,
     /// Se abre a todo el panel aunque no se pueda responder, como las notas de una hoja. Con respuestas
     /// o con `can_reply` se abre siempre.
     pub opens: bool,
@@ -73,6 +76,17 @@ pub enum Act {
     /// Una de las claves de `set_all`.
     All(&'static str),
     Reply(String, String),
+    /// «Comentar»: la app llama a [`Review::compose`] con lo que está elegido.
+    Comment,
+    /// Lo escrito en un comentario nuevo. La app lo añade, llama a `set` y lo abre con `sidebar.reveal`.
+    /// Si no se ha podido, a `compose` otra vez con lo escrito.
+    New(String),
+    /// «Preguntar»: la app llama a [`Review::ask`] con lo que está elegido.
+    Ask,
+    /// La primera pregunta. La app crea la conversación y la enseña con [`Review::show_page`].
+    Question(String),
+    /// Una tarjeta con `page`.
+    Open(String),
     /// Elegir una versión anterior para comparar.
     Compare,
     EndComparison,
@@ -102,6 +116,9 @@ struct State {
     pages: gtk::Stack,
     footer: gtk::Box,
     can_compare: Cell<bool>,
+    begin: Begin,
+    /// De qué será el comentario o la pregunta: el texto elegido y su sitio.
+    about: RefCell<(String, String)>,
     cards: gtk::Box,
     empty: gtk::Box,
     compare: gtk::Button,
@@ -114,6 +131,8 @@ struct State {
     rows: List<Shown>,
     /// El comentario abierto.
     opened: RefCell<Option<String>>,
+    /// La conversación abierta con el asistente, que es de la app.
+    paged: RefCell<Option<String>>,
     thread: OnceCell<Thread>,
     /// Las respuestas a medio escribir, por comentario, mientras no están en el campo.
     drafts: RefCell<HashMap<String, String>>,
@@ -142,8 +161,10 @@ impl Review {
             .visible(false)
             .build();
         let note = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(1).css_classes(["posy-compared"]).visible(false).build();
-        let compare = gtk::Button::builder().hexpand(true).build();
-        let footer = gtk::Box::builder().css_classes(["posy-add"]).visible(false).build();
+        let compare = gtk::Button::builder().hexpand(true).visible(false).build();
+        let footer = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).css_classes(["posy-add"]).visible(false).build();
+        let begin = Begin::new();
+        footer.append(&begin.root);
         footer.append(&compare);
         root.append(&choices);
         root.append(&compared);
@@ -160,6 +181,8 @@ impl Review {
             pages: pages.clone(),
             footer: footer.clone(),
             can_compare: Cell::default(),
+            begin,
+            about: RefCell::default(),
             filter,
             rows: List::new(&cards, 12),
             cards,
@@ -172,6 +195,7 @@ impl Review {
             kinds: RefCell::default(),
             findings: RefCell::default(),
             opened: RefCell::default(),
+            paged: RefCell::default(),
             thread: OnceCell::new(),
             drafts: RefCell::default(),
             filling: Cell::default(),
@@ -192,6 +216,8 @@ impl Review {
             state,
             move |_| state.act(if state.comparing.get() { Act::EndComparison } else { Act::Compare })
         ));
+        state.connect(&state.begin.comment, Act::Comment);
+        state.connect(&state.begin.ask, Act::Ask);
         state.rebuild();
         let review = Self { root, pages, footer, state };
         review.set_comparison(None);
@@ -238,12 +264,14 @@ impl Review {
 
     /// Lleva la vista y el foco a una tarjeta, o abre el comentario. Devuelve si está en la lista.
     pub(crate) fn reveal(&self, id: &str) -> bool {
-        let Some((kind, opens)) = self.state.findings.borrow().iter().find(|f| f.id == id).map(|f| (f.kind, opens(f))) else { return false };
+        let Some((kind, opens, page)) = self.state.findings.borrow().iter().find(|f| f.id == id).map(|f| (f.kind, opens(f), f.page)) else { return false };
         // Solo se cambia el filtro si la esconde.
         if !matches!(self.state.filter.selected(), 0 | gtk::INVALID_LIST_POSITION) && self.state.filter.selected() != kind as u32 + 1 {
             self.set_filter(Some(kind));
         }
-        if opens {
+        if page {
+            self.state.act(Act::Open(id.into()));
+        } else if opens {
             self.state.wanted.replace(None);
             self.state.open(id);
         } else {
@@ -295,7 +323,58 @@ impl Review {
     /// Enseña el botón de comparar, en las apps que saben hacerlo.
     pub fn set_can_compare(&self, can: bool) {
         self.state.can_compare.set(can);
-        self.footer.set_visible(can && self.state.opened.borrow().is_none());
+        self.state.compare.set_visible(can);
+        self.state.sync_footer();
+    }
+
+    /// Enseña «Comentar» al pie de la lista.
+    pub fn set_can_comment(&self, can: bool) {
+        self.state.begin.set_can_comment(can);
+        self.state.sync_footer();
+    }
+
+    /// Enseña «Preguntar» junto a «Comentar»: solo con un servicio elegido.
+    pub fn set_can_ask(&self, can: bool) {
+        self.state.begin.set_can_ask(can);
+        self.state.sync_footer();
+    }
+
+    /// Empieza un comentario: a todo el panel, vacío y con el campo abajo. `title` es el texto elegido o
+    /// la celda, y `place`, dónde está. Sin nada elegido, lo que haya en el cursor: quien escribe tiene que
+    /// saber a qué se refiere. En el campo sale `said` o, si está vacío, lo que se dejó a medias.
+    pub fn compose(&self, title: &str, place: &str, said: &str) {
+        self.state.begin(NEW, title, place, said);
+    }
+
+    /// Empieza una conversación con el asistente, igual que un comentario. Sin nada elegido, `title` es el
+    /// documento entero.
+    pub fn ask(&self, title: &str, place: &str, said: &str) {
+        self.state.begin(QUESTION, title, place, said);
+    }
+
+    /// Pone a todo el panel una conversación con el asistente, con su propia [`thread::Header`] arriba.
+    /// `id` es el de su tarjeta. La app le da el foco.
+    pub fn show_page(&self, id: &str, page: &impl IsA<gtk::Widget>) {
+        let state = &self.state;
+        state.keep_draft();
+        state.opened.replace(None);
+        state.paged.replace(Some(id.into()));
+        let page = page.upcast_ref::<gtk::Widget>();
+        if let Some(old) = state.pages.child_by_name("page").filter(|old| old != page) {
+            state.pages.remove(&old);
+        }
+        if page.parent().is_none() {
+            state.pages.add_named(page, Some("page"));
+        }
+        state.pages.set_visible_child_name("page");
+        state.sync_footer();
+    }
+
+    /// Vuelve de una conversación a la lista, con el foco en su tarjeta.
+    pub fn close_page(&self) {
+        if self.state.paged.borrow().is_some() {
+            self.state.close(true);
+        }
     }
 
     pub fn connect_act(&self, run: impl Fn(Act) + 'static) {
@@ -304,6 +383,20 @@ impl Review {
 }
 
 impl State {
+    fn sync_footer(&self) {
+        let any = self.can_compare.get() || self.begin.root.get_visible();
+        self.footer.set_visible(any && self.opened.borrow().is_none() && self.paged.borrow().is_none());
+    }
+
+    fn begin(self: &Rc<Self>, id: &str, title: &str, place: &str, said: &str) {
+        self.about.replace((title.into(), place.into()));
+        if !said.is_empty() {
+            self.close(false);
+            self.drafts.borrow_mut().insert(id.into(), said.into());
+        }
+        self.open(id);
+    }
+
     fn act(&self, act: Act) {
         let run = self.run.borrow().clone();
         if let Some(run) = run {
@@ -313,7 +406,7 @@ impl State {
 
     fn rebuild(self: &Rc<Self>) {
         let findings = self.findings.borrow();
-        self.drafts.borrow_mut().retain(|id, _| findings.iter().any(|f| f.id == *id));
+        self.drafts.borrow_mut().retain(|id, _| begins(id) || findings.iter().any(|f| f.id == *id));
         let kind = match self.filter.selected() {
             0 | gtk::INVALID_LIST_POSITION => None,
             n => Some(n as usize - 1),
@@ -386,6 +479,14 @@ impl State {
         let Some(id) = self.opened.borrow().clone() else { return };
         match act {
             thread::Act::Back => self.close(true),
+            thread::Act::Send(said) if begins(&id) => {
+                self.act(if id == NEW { Act::New(said) } else { Act::Question(said) });
+                // Si la app no lo ha abierto ni ha vuelto a pedirlo.
+                if self.opened.borrow().as_deref() == Some(&id) && self.thread().written().is_empty() {
+                    self.close(true);
+                }
+            }
+            _ if begins(&id) => {}
             thread::Act::Go => self.act(Act::Go(id)),
             thread::Act::Resolve(on) => self.act(Act::Do(id, if on { RESOLVE } else { REOPEN })),
             thread::Act::Send(said) => self.act(Act::Reply(id, said)),
@@ -398,12 +499,13 @@ impl State {
         let thread = self.thread();
         if self.opened.borrow().as_deref() != Some(id) {
             self.keep_draft();
+            self.paged.replace(None);
             self.opened.replace(Some(id.into()));
             thread.write(&self.drafts.borrow_mut().remove(id).unwrap_or_default());
         }
         self.refresh();
         self.pages.set_visible_child_name("thread");
-        self.footer.set_visible(false);
+        self.sync_footer();
         // Ir al sitio puede haberse llevado el foco al documento.
         glib::idle_add_local_once(glib::clone!(
             #[weak(rename_to = state)]
@@ -419,10 +521,15 @@ impl State {
     /// Vuelve a la lista. Con `back`, el foco va a la tarjeta de la que se viene.
     fn close(self: &Rc<Self>, back: bool) {
         self.keep_draft();
-        let Some(id) = self.opened.take() else { return };
+        let paged = self.paged.take();
+        let Some(id) = self.opened.take().or(paged) else { return };
         let inside = self.pages.focus_child().is_some();
         self.pages.set_visible_child_name("list");
-        self.footer.set_visible(self.can_compare.get());
+        self.sync_footer();
+        if back && begins(&id) {
+            if id == NEW { &self.begin.comment } else { &self.begin.ask }.grab_focus();
+            return;
+        }
         let card = self.rows.position(|shown| shown.finding.id == id).and_then(|index| self.rows.row(index));
         match card {
             Some(card) if back => drop(card.child_focus(gtk::DirectionType::TabForward)),
@@ -443,7 +550,12 @@ impl State {
     /// Pone al día el comentario abierto, o vuelve a la lista si ya no está.
     fn refresh(self: &Rc<Self>) {
         let Some(id) = self.opened.borrow().clone() else { return };
-        let content = self.findings.borrow().iter().find(|f| f.id == id).map(content);
+        let content = if begins(&id) {
+            let (title, place) = self.about.borrow().clone();
+            Some(Content { title, place, hint: Some(text(if id == NEW { "Write a Comment" } else { "Ask or Request Changes" }).into()), ..Default::default() })
+        } else {
+            self.findings.borrow().iter().find(|f| f.id == id).map(content)
+        };
         match content {
             Some(content) => self.thread().set(content),
             None => {
@@ -505,8 +617,8 @@ impl State {
         let resolved = if finding.resolved { text("Resolved") } else { "" };
         let said: Vec<&str> = [finding.title.as_str(), &finding.text, &finding.detail, &finding.problem, &count, resolved].into_iter().filter(|part| !part.is_empty()).collect();
         go.update_property(&[gtk::accessible::Property::Label(&said.join(". "))]);
-        self.connect(&go, Act::Go(finding.id.clone()));
-        if opens {
+        self.connect(&go, if finding.page { Act::Open(finding.id.clone()) } else { Act::Go(finding.id.clone()) });
+        if opens && !finding.page {
             let id = finding.id.clone();
             go.connect_clicked(glib::clone!(
                 #[weak(rename_to = state)]
@@ -595,11 +707,18 @@ impl Rows for State {
     }
 }
 
+/// El comentario y la pregunta por empezar, que aún no tienen tarjeta.
+const NEW: &str = "\u{1}comment";
+const QUESTION: &str = "\u{1}question";
 const RESOLVE: &str = "resolve";
 const REOPEN: &str = "reopen";
 
+fn begins(id: &str) -> bool {
+    [NEW, QUESTION].contains(&id)
+}
+
 fn opens(finding: &Finding) -> bool {
-    finding.opens || finding.can_reply || !finding.replies.is_empty()
+    finding.page || finding.opens || finding.can_reply || !finding.replies.is_empty()
 }
 
 /// Lo que se ve de un comentario abierto.

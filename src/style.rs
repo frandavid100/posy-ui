@@ -75,7 +75,8 @@ button.posy-expander { min-width: 18px; min-height: 24px; padding: 0; }
 .posy-proposal > .posy-go:only-child { border-radius: 12px; }
 .posy-proposal.selected { background: alpha(@window_fg_color, 0.14); }
 .posy-proposal.resolved .posy-go { opacity: 0.6; }
-.posy-head { padding: 0 6px 4px; }
+.posy-begin > button { padding-left: 6px; padding-right: 6px; }
+.posy-line { padding: 0 6px 4px; }
 .posy-place { padding: 2px 6px; font-weight: normal; min-width: 0; }
 .posy-decided { padding: 4px; }
 .posy-code { background: alpha(@window_fg_color, 0.07); border-radius: 6px; padding: 6px 8px; }

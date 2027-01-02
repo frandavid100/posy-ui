@@ -391,6 +391,15 @@ vuelve a donde estaba.
   llevan `can_reply` o respuestas, y las notas, con `opens: true`. Al abrirlo llega también `Act::Go`.
   `own` dice que lo ha escrito quien usa la app, y va en color. De `more`, las claves `resolve` y
   `reopen` son el botón ✓ de arriba, y las demás van en su menú ⋮.
+- Con un comentario o una conversación abierta solo hay una barra: volver, el texto citado y sus botones. El
+  panel esconde la suya, `sidebar.header`, y la vuelve a poner al salir o al cambiar de vista.
+- Comentar y preguntar se empiezan igual. `set_can_comment(true)` y, con un servicio elegido,
+  `set_can_ask(true)` ponen los botones al pie de la lista. Al pulsarlos llegan `Act::Comment` y `Act::Ask`, y la app
+  contesta con `compose(título, sitio, "")` o `ask(…)`: lo mismo que desde su menú o su atajo. Sin nada
+  elegido, el título dice a qué se refiere: el párrafo, la celda o la diapositiva del cursor, o el documento entero
+  en una pregunta. Lo escrito llega en `Act::New` o `Act::Question`. La app lo añade, llama a `set` y abre el
+  comentario con `reveal` o la conversación con `show_page`. Si falla, vuelve a llamar con lo escrito.
+- Las tarjetas del asistente llevan `page: true` y al pulsarlas llega `Act::Open`.
 - Para abrirlo desde su marca en el documento, `sidebar.reveal(&id)`. `set_filter`, `show_kind` y empezar
   una comparación vuelven a la lista.
 - Lo que se está escribiendo no se pierde cuando cambia la lista.
@@ -429,10 +438,10 @@ sidebar.set_search(&search.root);
 ### Asistente
 
 Una conversación, que solo está si se ha configurado un servicio. Va dentro de Revisión: cada
-conversación es una tarjeta de la lista, que se abre a todo el panel, y abajo hay un campo para empezar otra.
+conversación es una tarjeta de la lista, que se abre a todo el panel, y se empieza con «Preguntar».
 
 ```rust
-let field = Composer::new(|said| …);  // el campo de la lista: abre una conversación y `talk.ask(&said)`
+// Con `review::Act::Question(said)`: crear esto, ponerlo con `review.show_page` y `talk.ask(&said)`.
 let chat = Assistant::new(&[]);       // sin nada que elegir arriba: lo decide la selección al preguntar
 chat.set_notice(&t!("What you send goes to {service}."));
 chat.connect_act(|act| match act {
@@ -442,7 +451,7 @@ chat.connect_act(|act| match act {
 });
 ```
 
-- Sin servicio elegido, Revisión es la de siempre: sin campo ni nada sobre la IA.
+- Sin servicio elegido, Revisión es la de siempre: sin «Preguntar» ni nada sobre la IA.
 - La pieza no se conecta. Lo que llega se le da con `append`, y acaba con `finish` o con `fail`.
 - `propose` enseña un cambio con Aceptar y Rechazar. No toca el documento: eso lo hace la app.
 - Entiende el Markdown habitual de las respuestas. No carga imágenes ni pone enlaces: el texto de un
@@ -452,7 +461,7 @@ chat.connect_act(|act| match act {
   escribe `Document`: qué se lee, qué cambios puede pedir el modelo y cómo se enseñan y se aplican.
   Al cambiar de servicio se empieza de nuevo, para no mandar a uno lo que se dijo a otro.
 - «Asistente de IA…», en el menú principal, abre `assistant_settings::show(&window, APP_ID, "Stem", account,
-  |account| …)`. Cada cambio llega en el momento, y `None` es apagado: quitar el campo y las tarjetas. La app guarda
+  |account| …)`. Cada cambio llega en el momento, y `None` es apagado: quitar el botón y las tarjetas. La app guarda
   `account.save()` y al arrancar la recupera con `assistant_settings::restore`, que trae la clave del llavero.
 - Maqueta: `APP=stem ESCENA=cambio cargo run --example assistant`.
 

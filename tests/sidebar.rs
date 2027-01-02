@@ -57,9 +57,105 @@ fn sidebar() {
     title(&sidebar);
     pages_name(&sidebar, &root);
     whole(&sidebar, &root);
+    begin(&sidebar, &root, &window);
 }
 
 /// Los botones tan anchos como el panel se leen enteros, también con el texto grande.
+/// Comentar y preguntar se empiezan igual, y con algo abierto solo hay una barra.
+fn begin(sidebar: &Sidebar, root: &gtk::Widget, window: &adw::Window) {
+    let review = &sidebar.review;
+    let bars = || {
+        let count = std::cell::Cell::new(0);
+        find(root, &|w| {
+            count.set(count.get() + usize::from(w.is_mapped() && w.is::<adw::HeaderBar>()));
+            false
+        });
+        (count.get(), sidebar.header.is_mapped())
+    };
+    let named = |name: &str| find(root, &|w| w.is_mapped() && w.is::<gtk::Button>() && label(w, name)).and_downcast::<gtk::Button>();
+    let focused = || gtk::prelude::GtkWindowExt::focus(window).unwrap();
+    let (acts, run) = log();
+    review.connect_act(run);
+    review.set(vec![]);
+    review.set_can_compare(false);
+    sidebar.show(View::Review);
+    settle();
+    assert!(named("Comment").is_none() && named("Ask").is_none());
+    review.set_can_comment(true);
+    settle();
+    assert!(named("Ask").is_none() && named("Comment").unwrap().width() > 200, "solo, a todo el ancho");
+    review.set_can_ask(true);
+    settle();
+    assert!((named("Comment").unwrap().width() - named("Ask").unwrap().width()).abs() <= 1 && bars() == (1, true));
+    for name in ["Comment", "Ask"] {
+        let label = find(named(name).unwrap().upcast_ref(), &|w| w.is::<gtk::Label>()).and_downcast::<gtk::Label>().unwrap();
+        assert!(label.layout().line_count() == 1 && !label.layout().is_ellipsized(), "{name}");
+    }
+    named("Comment").unwrap().emit_clicked();
+    assert_eq!(acts.take(), [Act::Comment]);
+    review.compose("“gloves”", "Page 1", "");
+    settle();
+    assert_eq!(bars(), (1, false));
+    assert!(label(root, "“gloves”") && label(root, "Page 1") && named("Comment").is_none());
+    let field = focused().downcast::<gtk::TextView>().unwrap();
+    // A medias, se queda para luego; con otra vista delante vuelve la barra del panel.
+    field.buffer().set_text("Who?");
+    sidebar.show(View::Pages);
+    settle();
+    assert_eq!(bars(), (1, true));
+    sidebar.show(View::Review);
+    settle();
+    assert_eq!(bars(), (1, false));
+    tip(root, "Back").emit_clicked();
+    settle();
+    assert_eq!((bars(), Some(focused())), ((1, true), named("Comment").map(|b| b.upcast())));
+    review.set(vec![]);
+    review.compose("“boots”", "", "");
+    settle();
+    assert_eq!(field.buffer().text(&field.buffer().start_iter(), &field.buffer().end_iter(), false), "Who?");
+    tip(root, "Send").emit_clicked();
+    assert_eq!(acts.take(), [Act::New("Who?".into())]);
+    settle();
+    assert_eq!(bars(), (1, true));
+    // El asistente, igual, con la página de la app.
+    let page = gtk::Box::default();
+    let head = posy_ui::thread::Header::new();
+    page.append(&head.root);
+    review.ask("Workbook", "", "");
+    settle();
+    assert!(bars() == (1, false) && label(root, "Workbook") && field.buffer().char_count() == 0);
+    field.buffer().set_text("Why?");
+    tip(root, "Back").emit_clicked();
+    settle();
+    assert_eq!(Some(focused()), named("Ask").map(|b| b.upcast()));
+    review.ask("Workbook", "", "");
+    settle();
+    tip(root, "Send").emit_clicked();
+    assert_eq!(acts.take(), [Act::Question("Why?".into())]);
+    review.show_page("a", &page);
+    settle();
+    assert_eq!((bars(), named("Ask").is_some()), ((1, false), false));
+    review.set(vec![Finding { id: "a".into(), title: "Assistant".into(), page: true, ..Default::default() }]);
+    review.close_page();
+    settle();
+    assert_eq!(bars(), (1, true));
+    assert!(sidebar.reveal("a"));
+    assert_eq!(acts.take(), [Act::Open("a".into())]);
+    review.show_page("a", &page);
+    settle();
+    assert_eq!(bars(), (1, false));
+    // En Mac el texto citado no cabe en la barra: va debajo, entero.
+    let settings = gtk::Settings::default().unwrap();
+    let before = settings.gtk_decoration_layout();
+    head.set("“A long quote”", "Page 1");
+    for (layout, below) in [("close,minimize,maximize:", true), (":close", false)] {
+        settings.set_gtk_decoration_layout(Some(layout));
+        settle();
+        assert!(head.go.is_mapped() && head.go.ancestor(adw::HeaderBar::static_type()).is_none() == (below || cfg!(target_os = "macos")), "{layout}");
+    }
+    settings.set_gtk_decoration_layout(before.as_deref());
+}
+
 fn whole(sidebar: &Sidebar, root: &gtk::Widget) {
     let settings = gtk::Settings::default().unwrap();
     let before = settings.gtk_xft_dpi();
