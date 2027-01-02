@@ -109,7 +109,7 @@ pub async fn ask_save_all(parent: &impl IsA<gtk::Widget>, files: &[Unsaved]) -> 
             }
         });
     }
-    dialog.set_extra_child(Some(&scrolled(&list)));
+    dialog.set_extra_child(Some(&scrolled_list(&list, LIST_HEIGHT)));
     // Sitio para los nombres y las carpetas. Hay que preguntar: existe desde libadwaita 1.6.
     if dialog.find_property("prefer-wide-layout").is_some() {
         dialog.set_property("prefer-wide-layout", true);
@@ -152,7 +152,7 @@ pub async fn ask_losses(parent: &impl IsA<gtk::Widget>, reason: &str, parts: &[S
     if !parts.is_empty() {
         let list = list();
         parts.iter().for_each(|part| list.append(&style::plain_row(part, "")));
-        dialog.set_extra_child(Some(&scrolled(&list)));
+        dialog.set_extra_child(Some(&scrolled_list(&list, LIST_HEIGHT)));
     }
     match ask(&dialog, parent, "copy").await.as_str() {
         "copy" => Losses::Copy,
@@ -253,12 +253,21 @@ async fn ask(dialog: &adw::AlertDialog, parent: &impl IsA<gtk::Widget>, best: &s
 }
 
 fn list() -> gtk::ListBox {
-    style::install();
-    gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list", "posy-list"]).build()
+    gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build()
 }
 
-fn scrolled(list: &gtk::ListBox) -> gtk::ScrolledWindow {
-    gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(LIST_HEIGHT).child(list).build()
+/// Una lista que se desplaza dentro de su marco cuando mide más que `height`. Va sin `boxed-list`: con
+/// ella, el marco se desplaza con la lista y queda cortado, con las esquinas rectas.
+pub fn scrolled_list(list: &gtk::ListBox, height: i32) -> gtk::ScrolledWindow {
+    style::install();
+    gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .max_content_height(height)
+        .css_classes(["card", "posy-list"])
+        .overflow(gtk::Overflow::Hidden)
+        .child(list)
+        .build()
 }
 
 /// Los que aún no están en ningún archivo se numeran si se llaman igual.

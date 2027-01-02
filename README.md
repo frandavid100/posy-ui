@@ -229,6 +229,8 @@ match dialogs::ask_save(&window, "gastos.xlsx").await {
   Leaf sobre las copias de recuperación, y avisa de que hay que guardar para que valga.
 - Al descartar los cambios, la app borra también su copia de recuperación, si la tiene.
 - Al guardar bien no se avisa.
+- `scrolled_list(&list, 240)` pone una lista larga en un marco con las cuatro esquinas redondas, que no se
+  desplaza con ella. La lista va sin `boxed-list`.
 
 ### Aviso en la cabecera
 
