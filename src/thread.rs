@@ -27,7 +27,7 @@ impl Begin {
     /// Sin ninguno hasta decir cuáles.
     pub fn new() -> Self {
         style::install();
-        let root = gtk::Box::builder().spacing(6).homogeneous(true).visible(false).build();
+        let root = gtk::Box::builder().spacing(6).homogeneous(true).css_classes(["posy-begin"]).visible(false).build();
         let [comment, ask] = [(icons::COMMENT, text("Comment")), (icons::ASSISTANT, text("Ask"))].map(|(icon, name)| {
             let line = gtk::Box::builder().spacing(6).halign(gtk::Align::Center).build();
             line.append(&gtk::Image::from_icon_name(icon));
